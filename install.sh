@@ -102,6 +102,27 @@ if ! [[ "$RUN_AT" =~ ^[0-2][0-9]:[0-5][0-9]$ ]]; then
 fi
 
 # --------------------------------------------------
+# OpenRouter setup
+# --------------------------------------------------
+CONFIG_DIR="$HOME/.config/genwal"
+CONFIG_DEST="$CONFIG_DIR/config.json"
+OPENROUTER_KEY=""
+if [ ! -f "$CONFIG_DEST" ]; then
+    echo ""
+    log "🤖 AI setup (OpenRouter)"
+    echo "Gen-Wal generates quotes (text) and wallpaper images with OpenRouter."
+    echo "Create a free API key at: https://openrouter.ai/keys"
+    echo "  - Text (quotes): a free model is selected automatically."
+    echo "  - Images: a free image model is used if OpenRouter offers one;"
+    echo "    otherwise a low-cost image model is selected."
+    read -r -s -p "Paste your OpenRouter API key (leave blank to add later): " OPENROUTER_KEY
+    echo ""
+    if [ -z "$OPENROUTER_KEY" ]; then
+        warn "No key provided. You can add one later with: genwal config set ai.api_key 'sk-or-...'"
+    fi
+fi
+
+# --------------------------------------------------
 # Python venv
 # --------------------------------------------------
 log "Setting up Python virtual environment..."
@@ -126,13 +147,53 @@ log "Configuring XDG directories..."
 # --------------------------------------------------
 # Default Core Config (Zero-API Key)
 # --------------------------------------------------
-log "Setting default local-first configuration..."
-CONFIG_DIR="$HOME/.config/genwal"
-CONFIG_DEST="$CONFIG_DIR/config.json"
+log "Setting default configuration..."
 if [ ! -f "$CONFIG_DEST" ]; then
     cp "$PROJECT_DIR/config.example.json" "$CONFIG_DEST"
     log "Copied default configuration to $CONFIG_DEST"
 fi
+
+# Save the OpenRouter key and pick current free/low-cost models
+"$PYTHON_EXEC" - "$CONFIG_DEST" "$OPENROUTER_KEY" <<'PY'
+import json, sys, urllib.request
+
+config_path, key = sys.argv[1], sys.argv[2]
+with open(config_path) as f:
+    cfg = json.load(f)
+
+cfg["quote_provider"] = "ai"
+cfg["image_provider"] = "ai"
+ai = cfg.setdefault("ai", {})
+ai["backend"] = "openrouter"
+if key:
+    ai["api_key"] = key
+
+def fetch_ids(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "gen-wal-installer"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return [m["id"] for m in json.load(r).get("data", [])]
+    except Exception as e:
+        print(f"  Could not fetch model list ({e}); keeping defaults.")
+        return []
+
+free_text = [i for i in fetch_ids("https://openrouter.ai/api/v1/models") if i.endswith(":free")]
+if free_text:
+    preferred = "google/gemma-4-31b-it:free"
+    ai["model"] = preferred if preferred in free_text else free_text[0]
+    print(f"  Text model  : {ai['model']} (free)")
+
+free_image = [i for i in fetch_ids("https://openrouter.ai/api/v1/images/models") if i.endswith(":free")]
+if free_image:
+    ai["image_model"] = free_image[0]
+    print(f"  Image model : {ai['image_model']} (free)")
+else:
+    print(f"  Image model : {ai.get('image_model', 'bytedance-seed/seedream-5-0-flash')} (no free image model available; low-cost)")
+
+with open(config_path, "w") as f:
+    json.dump(cfg, f, indent=4)
+PY
+log "Saved configuration to $CONFIG_DEST"
 
 # --------------------------------------------------
 # Systemd Service
@@ -218,6 +279,13 @@ echo ""
 log "🔥 NEW: Use the CLI to manage everything!"
 echo "   genwal config   # Edit settings easily"
 echo "   genwal run      # Generate wallpaper now"
+echo ""
+log "🤖 OpenRouter settings (change anytime):"
+echo "   genwal config set ai.api_key 'sk-or-...'   # Set/change API key"
+echo "   genwal config set ai.model '<model-id>'    # Change text model"
+echo "   genwal config set ai.image_model '<model-id>' # Change image model"
+echo "   genwal config                               # Edit full config"
+echo "   Models list: https://openrouter.ai/models"
 echo "   genwal logs     # See what happened"
 echo ""
 log "To test it immediately, run: genwal run"

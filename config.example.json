@@ -20,8 +20,8 @@
         "__backend_options__": "openrouter, openai, openai_compatible, gemini, anthropic, ollama",
         "api_key": "YOUR_OPENROUTER_API_KEY",
         "__api_key_note__": "Or set OPENROUTER_API_KEY in the environment",
-        "model": "google/gemini-2.5-flash-lite",
-        "image_model": "bytedance-seed/seedream-4.5"
+        "model": "google/gemma-4-31b-it:free",
+        "image_model": "bytedance-seed/seedream-5-0-flash"
     },
     "llm": {
         "ollama": {

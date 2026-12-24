@@ -121,7 +121,7 @@ CSV format: one quote per line.
 "ai": {
   "backend": "openrouter",
   "api_key": "YOUR_OPENROUTER_API_KEY",
-  "model": "google/gemini-2.5-flash-lite"
+  "model": "google/gemma-4-31b-it:free"
 }
 ```
 

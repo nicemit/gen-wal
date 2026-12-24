@@ -7,8 +7,8 @@ import requests
 from PIL import Image
 
 BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_TEXT_MODEL = "google/gemini-2.5-flash-lite"
-DEFAULT_IMAGE_MODEL = "bytedance-seed/seedream-4.5"
+DEFAULT_TEXT_MODEL = "google/gemma-4-31b-it:free"
+DEFAULT_IMAGE_MODEL = "bytedance-seed/seedream-5-0-flash"
 
 def _headers(config: dict) -> dict:
     api_key = config.get("api_key") or os.environ.get("OPENROUTER_API_KEY", "")

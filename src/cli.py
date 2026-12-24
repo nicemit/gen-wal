@@ -82,6 +82,9 @@ def main():
     apply_parser = history_sub.add_parser("apply", help="Re-apply past history entry")
     apply_parser.add_argument("index", type=int, help="Index of history entry to apply")
 
+    # genwal unset
+    subparsers.add_parser("unset", help="Restore the wallpaper that was active before Gen-Wal")
+
     # genwal seed
     subparsers.add_parser("seed", help="Prints current active deterministic seed details")
 
@@ -177,7 +180,7 @@ def main():
             editor = os.environ.get('EDITOR', 'nano')
             subprocess.run([editor, CONFIG_PATH])
         elif getattr(args, 'subcommand', None) == "set":
-            from src.config import CONFIG_PATH
+            from src.config import update_config_path
             
             # Autocast value dynamically
             val_str = args.value
@@ -186,25 +189,11 @@ def main():
             elif val_str.lower() == 'true': val_str = True
             elif val_str.lower() == 'false': val_str = False
             
-            config = load_config()
-            
-            # Handle dot notation (noise.opacity -> config["noise"]["opacity"])
-            keys = args.key.split('.')
-            curr = config
-            for k in keys[:-1]:
-                if k not in curr or not isinstance(curr[k], dict):
-                    curr[k] = {}
-                curr = curr[k]
-            
-            curr[keys[-1]] = val_str
-            
-            with open(CONFIG_PATH, 'w') as f:
-                json.dump(config, f, indent=4)
+            update_config_path(args.key, val_str)
                 
             print(f"✅ Set {args.key} = {val_str}")
         elif getattr(args, 'subcommand', None) == "load":
-            from src.config import CONFIG_PATH
-            import glob
+            from src.config import merge_config
             
             source = args.source
             new_data = {}
@@ -215,20 +204,7 @@ def main():
                 else:
                     new_data = json.loads(source)
                 
-                config = load_config()
-                # Recursive merging for nested providers overrides
-                def merge(d, u):
-                    for k, v in u.items():
-                        if isinstance(v, dict):
-                            d[k] = merge(d.get(k, {}), v)
-                        else:
-                            d[k] = v
-                    return d
-                
-                config = merge(config, new_data)
-                
-                with open(CONFIG_PATH, 'w') as f:
-                    json.dump(config, f, indent=4)
+                merge_config(new_data)
                 print("✅ Configuration loaded and merged successfully.")
             except Exception as e:
                 print(f"❌ Failed to load config: {e}")
@@ -266,6 +242,13 @@ def main():
                 print(" ".join(OPTIONS_MAP[key]))
             else:
                 print("")
+    elif args.command == "unset":
+        from src.services.wallpaper_service import WallpaperService
+        result = WallpaperService().unset(log=False)
+        if result.restored:
+            print(f"✅ {result.message}")
+        else:
+            print(result.message)
     elif args.command == "seed":
         config = load_config()
         theme_name = config.get("theme", "minimal")

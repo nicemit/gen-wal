@@ -104,7 +104,8 @@ class TestThemeCharacterization(unittest.TestCase):
 
 class TestWallpaperCharacterization(unittest.TestCase):
     def test_unknown_desktop_is_unsupported_noop(self):
-        with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "UnknownDE"}), \
+        with isolated_xdg(), \
+             mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "UnknownDE"}), \
              mock.patch.object(wallpaper.subprocess, "run") as run:
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -115,7 +116,8 @@ class TestWallpaperCharacterization(unittest.TestCase):
     def test_gnome_backend_calls_gsettings(self):
         target = "/tmp/gen-wal-test-wallpaper.jpg"
         uri = f"file://{os.path.abspath(target)}"
-        with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "GNOME"}), \
+        with isolated_xdg(), \
+             mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "GNOME"}), \
              mock.patch.object(wallpaper.subprocess, "run") as run, \
              mock.patch.object(wallpaper.subprocess, "check_output", return_value="'file:///other.jpg'"):
             with redirect_stdout(io.StringIO()):

@@ -13,37 +13,10 @@ def load_config(path="config.json"):
             return {}
 
 def set_wallpaper(image_path):
-    # Detect Desktop Environment
-    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "Unknown")
-    
-    # GNOME / Unity / Ubuntu
-    if "GNOME" in desktop or "Unity" in desktop or "ubuntu" in desktop.lower():
-        uri = f"file://{os.path.abspath(image_path)}"
-        try:
-            # Force options to 'zoom' to ensure rendering
-            subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-options", "zoom"], check=True)
-            
-            # Check current URI to force refresh if identical
-            current_uri = subprocess.check_output(
-                ["gsettings", "get", "org.gnome.desktop.background", "picture-uri"], 
-                text=True
-            ).strip().strip("'")
-            
-            if current_uri == uri:
-                # Toggle to empty to force a reload event
-                subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-uri", ""], check=True)
-                subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-uri-dark", ""], check=True)
-            
-            # Set for both light and dark themes
-            subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-uri", uri], check=True)
-            subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-uri-dark", uri], check=True)
-            
-            print(f"Wallpaper set to: {uri} (DE: {desktop})")
-        except Exception as e:
-            print(f"Error setting wallpaper: {e}")
-    else:
-        # Fallback (Future: Add feh/nitrogen support)
-        print(f"Desktop '{desktop}' not fully supported yet. Wallpaper generated at: {image_path}")
+    """Legacy entry point kept for compatibility; delegates to src.wallpaper."""
+    from src.wallpaper import set_wallpaper as _set_wallpaper
+
+    return _set_wallpaper(image_path)
 
 def list_profiles(profiles_dir):
     """List available profile files."""
@@ -59,24 +32,22 @@ def list_profiles(profiles_dir):
     return sorted(profiles)
 
 def update_config(config_path, key, value):
-    """Update a specific key in the config file."""
+    """Update a specific key in the config file atomically."""
     if not os.path.exists(config_path):
         print(f"Error: Config not found at {config_path}")
         return False
 
+    from src.services.storage import atomic_write_json, file_lock
+
     try:
-        with open(config_path, 'r') as f:
-            try:
-                config = json.load(f)
-            except json.JSONDecodeError:
-                config = {}
-        
-        # Handle nested keys if needed (simple for now)
-        config[key] = value
-        
-        with open(config_path, 'w') as f:
-            json.dump(config, f, indent=4)
-            
+        with file_lock(config_path + ".lock"):
+            with open(config_path, 'r') as f:
+                try:
+                    config = json.load(f)
+                except json.JSONDecodeError:
+                    config = {}
+            config[key] = value
+            atomic_write_json(config_path, config)
         return True
     except Exception as e:
         print(f"Error updating config: {e}")

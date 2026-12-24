@@ -1,18 +1,20 @@
+"""Backwards-compatible wallpaper setter routed through the service layer."""
+from __future__ import annotations
+
 import os
-import subprocess
+import subprocess  # kept for backwards compatibility with callers/tests patching it
+
 
 def set_wallpaper(image_path: str):
-    """Sets the OS wallpaper. (Simplified from existing utils.py)"""
-    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "Unknown")
-    
-    if "GNOME" in desktop or "Unity" in desktop or "ubuntu" in desktop.lower():
-        uri = f"file://{os.path.abspath(image_path)}"
-        try:
-            subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-options", "zoom"], check=True)
-            subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-uri", uri], check=True)
-            subprocess.run(["gsettings", "set", "org.gnome.desktop.background", "picture-uri-dark", uri], check=True)
-            print(f"✅ OS Wallpaper updated: {uri}")
-        except Exception as e:
-            print(f"❌ Error setting OS wallpaper: {e}")
+    """Apply *image_path* and record the previous wallpaper for safe restore."""
+    from src.services.wallpaper_service import WallpaperService
+
+    service = WallpaperService()
+    result = service.apply_file(image_path)
+    if result.applied:
+        print(f"✅ OS Wallpaper updated: file://{os.path.abspath(result.path)}")
+    elif result.error == "unsupported_desktop":
+        print(f"⚠️ {result.message}")
     else:
-        print(f"⚠️ OS '{desktop}' wallpaper setting not fully supported yet.")
+        print(f"❌ Error setting OS wallpaper: {result.message}")
+    return result

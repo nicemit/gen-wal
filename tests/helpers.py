@@ -27,6 +27,7 @@ def isolated_xdg():
         config_home = root / "config"
         data_home = root / "data"
         cache_home = root / "cache"
+        state_home = root / "state"
 
         values = {
             "XDG_CONFIG_HOME": str(config_home),
@@ -36,6 +37,9 @@ def isolated_xdg():
             "THEMES_DIR": str(data_home / "genwal" / "themes"),
             "XDG_CACHE_HOME": str(cache_home),
             "HISTORY_DIR": str(cache_home / "genwal" / "history"),
+            "XDG_STATE_HOME": str(state_home),
+            "STATE_DIR": str(state_home / "genwal"),
+            "STATE_PATH": str(state_home / "genwal" / "state.json"),
             "PROVIDERS_DIR": str(data_home / "genwal" / "providers"),
         }
 

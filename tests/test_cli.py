@@ -72,6 +72,22 @@ class TestCliCharacterization(unittest.TestCase):
         result = self._run("doctor")
         self.assertIn("Running Gen-Wal Diagnostics", result.stdout)
 
+    def test_unset_on_unsupported_desktop_reports_clearly_without_polluting_state(self):
+        env = dict(self.env)
+        env["XDG_CURRENT_DESKTOP"] = "UnknownDE"
+        env["XDG_STATE_HOME"] = str(Path(self.tmp.name) / "state")
+        result = subprocess.run(
+            [sys.executable, CLI, "unset"],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("not fully supported", result.stdout)
+        self.assertNotIn("Traceback", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

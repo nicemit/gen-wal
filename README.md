@@ -59,7 +59,7 @@ You can use it, modify it, or ignore it.
 **Gen-Wal runs as a local daemon.** It has no accounts, no analytics, and no tracking code.
 
 - **Default**: Fully local procedural image generation. No network required.
-- **Optional**: Can use remote APIs (Pollinations.ai, Ollama) for AI-generated quotes and images.
+- **Optional**: Can use remote APIs (OpenRouter, Ollama) for AI-generated quotes and images.
 
 You control where the data goes.
 
@@ -114,11 +114,11 @@ Key config options with their valid values:
 | Key | Options |
 |---|---|
 | `seed` | `auto`, `random` |
-| `image_provider` | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `pollinations` |
+| `image_provider` | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `ai` |
 | `color_mode` | `minimal`, `balanced`, `vibrant`, `wild` |
 | `layout` | `minimal`, `centered` |
 | `palette_provider` | `system_theme`, `theme_palette`, `random` |
-| `quote_provider` | `csv`, `pollinations` |
+| `quote_provider` | `csv`, `ai` |
 
 ---
 

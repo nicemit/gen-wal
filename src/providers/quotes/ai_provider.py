@@ -17,7 +17,7 @@ class AIQuoteProvider(QuoteProvider):
 
             # 2. Determine backend from the global AI config block
             # (We assume the config passed here is the main config so we extract ["ai"])
-            ai_config = self.config.get("ai", {})
+            ai_config = self.config.get("ai", {}) if "ai" in self.config else self.config
             backend = ai_config.get("backend", "openai")
             
             # 3. Import backend module dynamically from the images/ai directory

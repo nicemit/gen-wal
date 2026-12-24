@@ -22,7 +22,7 @@ def main():
         "gradient", 
         "noise", 
         "ribbons", 
-        "pollinations"
+        "ai"
     ]
     
     out_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'docs', 'images', 'carousel'))
@@ -67,21 +67,9 @@ def main():
             # We explicitly ask to not preview to avoid popups if any,
             run_pipeline(preview=False, overrides={
                 'image_provider': p, 
-                'quote_provider': 'pollinations:text',
+                'quote_provider': 'ai',
                 'seed': 'random', 
                 'color_mode': 'vibrant',
-                # Restructure to match exact provider name keys
-                'pollinations:text': {
-                    'api_key': 'sk_DEmGllK96evE5ipYzFxpDAvkofJGbQaZ',
-                    'model': ['gemini-fast']
-                },
-                'pollinations': {
-                    'image': {
-                        'api_key': 'sk_DEmGllK96evE5ipYzFxpDAvkofJGbQaZ',
-                        'model': ['flux', 'gptimage'],
-                        'nologo': True
-                    }
-                }
             })
         except Exception as e:
             print(f"  ❌ Failed: {e}")

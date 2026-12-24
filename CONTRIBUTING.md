@@ -53,9 +53,9 @@ gen-wal/
 │   ├── color/
 │   │   └── strategies.py  # Seeded color theory transforms
 │   ├── providers/
-│   │   ├── images/      # mesh, gradient, noise, flow, voronoi, aurora, waves, ribbons, reaction, pollinations
+│   │   ├── images/      # mesh, gradient, noise, flow, voronoi, aurora, waves, ribbons, reaction, ai
 │   │   ├── palettes/    # system_theme, theme_palette, random
-│   │   └── quotes/      # csv, pollinations
+│   │   └── quotes/      # csv, ai
 │   └── layouts/         # minimal, centered
 ├── themes/              # Shipped theme presets (Markdown)
 ├── assets/fonts/        # Bundled fonts

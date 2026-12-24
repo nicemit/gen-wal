@@ -40,9 +40,9 @@ Gen-Wal is a simple daemon that fires once per day via systemd. The pipeline:
 | `theme` | Active theme name | any theme in `themes/` | `minimal` |
 | `seed` | Generation seed mode | `auto`, `random`, or integer | `auto` |
 | `color_mode` | Color variation intensity | `minimal`, `balanced`, `vibrant`, `wild` | `balanced` |
-| `image_provider` | Background generator | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `pollinations` | `mesh` |
+| `image_provider` | Background generator | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `ai` | `ai` |
 | `palette_provider` | Color scheme source | `system_theme`, `theme_palette`, `random` | `system_theme` |
-| `quote_provider` | Quote source | `csv`, `pollinations` | `csv` |
+| `quote_provider` | Quote source | `csv`, `ai` | `ai` |
 | `layout` | Text composition strategy | `minimal`, `centered` | `minimal` |
 | `layout_hint` | Layout hint from theme | `minimal`, `centered` | `minimal` |
 | `palette_hint` | Palette hint from theme | `dark`, `light`, `warm`, `cool` | `dark` |
@@ -83,7 +83,7 @@ Set via CLI: `genwal config set resolution.width 2560`
 
 | Provider | Description |
 |---|---|
-| `pollinations` | Free AI-generated images (no API key needed) |
+| `ai` | AI-generated images via OpenRouter (`ai.backend` = `openrouter`) |
 
 Switch providers: `genwal config set image_provider voronoi`
 
@@ -114,13 +114,18 @@ Switch providers: `genwal config set image_provider voronoi`
 
 CSV format: one quote per line.
 
-### Pollinations AI (Remote)
+### AI (OpenRouter, Default)
 
 ```json
-"quote_provider": "pollinations"
+"quote_provider": "ai",
+"ai": {
+  "backend": "openrouter",
+  "api_key": "YOUR_OPENROUTER_API_KEY",
+  "model": "google/gemini-2.5-flash-lite"
+}
 ```
 
-Uses free AI endpoints. No API key required.
+Uses the OpenRouter chat API. The key can also come from `OPENROUTER_API_KEY`. Falls back to CSV if the request fails.
 
 ---
 

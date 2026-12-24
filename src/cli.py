@@ -248,9 +248,9 @@ def main():
             OPTIONS_MAP = {
                 "seed": ["auto", "random"],
                 "theme": ["minimal", "stoic", "terminal"],
-                "image_provider": ["mesh", "gradient", "noise", "flow", "voronoi", "aurora", "waves", "ribbons", "reaction", "pollinations"],
+                "image_provider": ["mesh", "gradient", "noise", "flow", "voronoi", "aurora", "waves", "ribbons", "reaction", "ai"],
                 "palette_provider": ["system_theme", "theme_palette", "random"],
-                "quote_provider": ["csv", "pollinations"],
+                "quote_provider": ["csv", "ai"],
                 "layout": ["minimal", "centered"],
                 "color_mode": ["minimal", "balanced", "vibrant", "wild"],
                 "layout_hint": ["minimal", "centered"],
@@ -260,7 +260,6 @@ def main():
                 "watermark.position": ["top_left", "top_right", "bottom_left", "bottom_right"],
                 "watermark.enabled": ["true", "false"],
                 "wallpaper_settings.apply_wallpaper": ["true", "false"],
-                "pollinations.image.nologo": ["true", "false"],
             }
             key = args.key
             if key in OPTIONS_MAP:

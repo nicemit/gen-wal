@@ -9,13 +9,20 @@
     "quote_style": "stoic",
     "layout": "minimal",
     "__layout_options__": "minimal, centered",
-    "quote_provider": "csv",
-    "__quote_provider_options__": "csv, pollinations",
-    "image_provider": "mesh",
-    "__image_provider_options__": "mesh, gradient, noise, flow, voronoi, aurora, waves, ribbons, reaction, pollinations",
+    "quote_provider": "ai",
+    "__quote_provider_options__": "csv, ai",
+    "image_provider": "ai",
+    "__image_provider_options__": "mesh, gradient, noise, flow, voronoi, aurora, waves, ribbons, reaction, ai",
     "palette_provider": "system_theme",
     "__palette_provider_options__": "system_theme, theme_palette, random",
-    "image_prompt_provider": "pollinations:text",
+    "ai": {
+        "backend": "openrouter",
+        "__backend_options__": "openrouter, openai, openai_compatible, gemini, anthropic, ollama",
+        "api_key": "YOUR_OPENROUTER_API_KEY",
+        "__api_key_note__": "Or set OPENROUTER_API_KEY in the environment",
+        "model": "google/gemini-2.5-flash-lite",
+        "image_model": "bytedance-seed/seedream-4.5"
+    },
     "llm": {
         "ollama": {
             "base_url": "http://localhost:11434/v1",
@@ -36,16 +43,6 @@
         "scale": 10,
         "opacity": 0.25,
         "style": "smooth"
-    },
-    "pollinations": {
-        "image": {
-            "model": "flux",
-            "nologo": true,
-            "api_key": "YOUR_API_KEY_HERE"
-        },
-        "text": {
-            "model": "gpt-5"
-        }
     },
     "huggingface": {
         "api_key": "hf_YOUR_TOKEN_HERE"

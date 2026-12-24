@@ -374,9 +374,9 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
                     </button>
                 </div>
 
-                <!-- Config 2: AI Hybrid (Pollinations) -->
+                <!-- Config 2: AI Hybrid (OpenRouter) -->
                 <div class="p-8 rounded-xl border border-neutral-800 bg-neutral-900/50 flex flex-col justify-between shadow-xl">
-                    <textarea id="config-pollinations" class="hidden">{
+                    <textarea id="config-openrouter" class="hidden">{
   "theme": "futuristic",
   "layout": "standard",
   "seed": "auto",
@@ -385,27 +385,28 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
     "height": 1080
   },
   "palette_provider": "system_theme",
-  "image_provider": "pollinations",
-  "quote_provider": "pollinations"
+  "image_provider": "ai",
+  "quote_provider": "ai",
+  "ai": { "backend": "openrouter", "model": "google/gemini-2.5-flash-lite", "image_model": "bytedance-seed/seedream-4.5" }
 }</textarea>
                     <div>
                         <h2 class="text-2xl font-bold text-purple-400 font-orbitron mb-2">AI Hybrid</h2>
-                        <p class="text-purple-600 text-sm mb-4 font-mono">Pollinations generator. Free tier network.</p>
+                        <p class="text-purple-600 text-sm mb-4 font-mono">OpenRouter generator. One key for text and images.</p>
                         
                         <pre class="bg-neutral-950 border border-neutral-800 rounded-lg p-4 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap overflow-y-auto h-56 mb-6 leading-relaxed">{
   "layout": "standard",
   "seed": "auto",
   "palette_provider": "system_theme",
-  "image_provider": "pollinations",
-  "quote_provider": "pollinations"
+  "image_provider": "ai",
+  "quote_provider": "ai"
 }</pre>
                         <ul class="text-neutral-500 text-xs mb-4 space-y-1 list-disc pl-4">
                             <li><strong>Dynamic AI</strong>: Pulls assets on render via HTTP requests.</li>
-                            <li><strong>Free Tier</strong>: No credit card or registration required.</li>
+                            <li><strong>One Key</strong>: A single OpenRouter API key covers text and images.</li>
                             <li><strong>Fallback safe</strong>: Mix and match with local fallback streams.</li>
                         </ul>
                     </div>
-                    <button onclick="copyCmd(document.getElementById('config-pollinations').value)" class="w-full bg-accent hover:bg-blue-600 text-white font-mono text-xs py-2.5 rounded-md transition-colors border border-blue-700 font-semibold shadow-md">
+                    <button onclick="copyCmd(document.getElementById('config-openrouter').value)" class="w-full bg-accent hover:bg-blue-600 text-white font-mono text-xs py-2.5 rounded-md transition-colors border border-blue-700 font-semibold shadow-md">
                         Copy Config JSON
                     </button>
                 </div>

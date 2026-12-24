@@ -37,8 +37,9 @@ def load_config():
             "seed": "auto",
             "resolution": {"width": 1920, "height": 1080},
             "palette_provider": "system_theme",
-            "image_provider": "mesh",
-            "quote_provider": "csv"
+            "image_provider": "ai",
+            "quote_provider": "ai",
+            "ai": {"backend": "openrouter"}
         }
     with open(CONFIG_PATH, 'r') as f:
         try:

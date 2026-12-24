@@ -5,9 +5,9 @@ from src.providers.text import *
 
 def get_config_from_path(config, provider_path):
     """
-    Traverses config using a path string like 'pollinations:text'.
+    Traverses config using a path string like 'openrouter:text'.
     Returns the specific config dict and the base provider name.
-    Example: 'pollinations:text' -> returns (config['pollinations']['text'], 'pollinations')
+    Example: 'openrouter:text' -> returns (config['openrouter']['text'], 'openrouter')
     """
     parts = provider_path.split(':')
     base_name = parts[0]
@@ -39,18 +39,6 @@ def get_quote_provider(config):
     elif base_name == 'yaml':
         path = specific_config.get('file', config.get('quotes_file', 'quotes.yaml'))
         return YamlQuoteProvider(path)
-    elif base_name == 'pollinations':
-        # specific_config should point to ['pollinations']['text'] if name was 'pollinations:text'
-        if 'text' in specific_config and 'image' in specific_config:
-             # It's the parent, dig into 'text' defaults
-             specific_config = specific_config.get('text', {})
-
-        return PollinationsQuoteProvider(
-            model=specific_config.get('model', 'gpt-5'),
-            api_key=specific_config.get('api_key'),
-            prompt_template=specific_config.get('prompt_template') or config.get('prompts', {}).get('quote'),
-            request_params=specific_config.get('request_params', {})
-        )
     elif base_name == 'llm':
         # specific_config is either config['llm'] or config['llm']['sub'] etc.
         return LLMQuoteProvider(
@@ -90,17 +78,7 @@ def get_image_provider(config):
             api_key=specific_config.get('api_key') or config.get('huggingface', {}).get('api_key'),
             seed=specific_config.get('seed')
         )
-    else:
-        # Assume Pollinations/generic
-        if 'text' in specific_config and 'image' in specific_config:
-             specific_config = specific_config.get('image', {})
-
-        return PollinationsImageProvider(
-            model=specific_config.get('model', 'flux'),
-            nologo=specific_config.get('nologo', True),
-            api_key=specific_config.get('api_key'),
-            seed=specific_config.get('seed') 
-        )
+    return None
 
 def get_text_provider(config, provider_name):
     specific_config, base_name = get_config_from_path(config, provider_name)
@@ -111,14 +89,6 @@ def get_text_provider(config, provider_name):
             specific_config.get('api_key', 'ollama'),
             specific_config.get('model', 'llama3'),
             specific_config.get('request_params', {})
-        )
-    elif base_name == 'pollinations':
-        if 'text' in specific_config and 'image' in specific_config:
-             specific_config = specific_config.get('text', {})
-
-        return PollinationsTextProvider(
-            model=specific_config.get('model', 'gpt-5'),
-            api_key=specific_config.get('api_key')
         )
     elif base_name == 'huggingface':
         if 'text' in specific_config and 'image' in specific_config:

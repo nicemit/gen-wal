@@ -21,7 +21,7 @@ class PollinationsTextProvider(QuoteProvider):
             # Safe boundary
             pollinations_cfg = self.config
             
-        api_key = pollinations_cfg.get("api_key", "sk_DEmGllK96evE5ipYzFxpDAvkofJGbQaZ")
+        api_key = pollinations_cfg.get("api_key") or os.environ.get("POLLINATIONS_API_KEY", "")
         model_cfg = pollinations_cfg.get("model", ["claude-airforce", "openai-seraphyn"])
         if isinstance(model_cfg, list):
             selected_model = rng.choice(model_cfg)

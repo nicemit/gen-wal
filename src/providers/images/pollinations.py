@@ -1,3 +1,4 @@
+import os
 import requests
 from io import BytesIO
 from PIL import Image
@@ -20,7 +21,7 @@ class PollinationsImageProvider(ImageProvider):
         if not pollinations_cfg and hasattr(self, 'config') and isinstance(self.config, dict):
             pollinations_cfg = self.config
             
-        api_key = pollinations_cfg.get("api_key", "sk_DEmGllK96evE5ipYzFxpDAvkofGjbQaZ")
+        api_key = pollinations_cfg.get("api_key") or os.environ.get("POLLINATIONS_API_KEY", "")
         
         # Support list of models or a single model string
         model_cfg = pollinations_cfg.get("model", ["flux", "gptimage"])

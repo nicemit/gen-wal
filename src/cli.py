@@ -13,6 +13,7 @@ from src.pipeline import run_pipeline
 from src.seed import get_seed_info
 from src.providers import auto_register, list_registered_providers
 from src.history import list_history, apply_history
+from src.content.cli import add_content_parser, run_content_command
 
 def main():
     parser = argparse.ArgumentParser(description="Gen-Wal: Deterministic Generative Wallpaper Daemon")
@@ -95,6 +96,9 @@ def main():
 
     # genwal profile
     # Profile group removed layout merging into theme
+
+    # genwal content
+    add_content_parser(subparsers)
 
     # genwal doctor
     subparsers.add_parser("doctor", help="Validation and environment checks")
@@ -484,14 +488,18 @@ register_provider("{args.type}", {class_name}, origin="user")
                 img.save(out_path)
                 print(f"  saved -> {out_path}")
             
+    elif args.command == "content":
+        sys.exit(run_content_command(args))
+
     elif args.command == "doctor":
         print("🩺 Running Gen-Wal Diagnostics...")
-        from src.config import CONFIG_DIR, THEMES_DIR, HISTORY_DIR, CONFIG_PATH
+        from src.config import CONFIG_DIR, THEMES_DIR, HISTORY_DIR, CONFIG_PATH, CONTENT_PATH
         
         print("\n📂 Directories:")
         print(f"  Config:  {CONFIG_DIR} {'✅' if os.path.exists(CONFIG_DIR) else '❌'}")
         print(f"  Themes:  {THEMES_DIR} {'✅' if os.path.exists(THEMES_DIR) else '❌'}")
         print(f"  History: {HISTORY_DIR} {'✅' if os.path.exists(HISTORY_DIR) else '❌'}")
+        print(f"  Content: {CONTENT_PATH} {'✅' if os.path.exists(CONTENT_PATH) else '⚠️ (Using starter goals)'}")
         
         print("\n⚙️  Configuration:")
         print(f"  Path: {CONFIG_PATH} {'✅' if os.path.exists(CONFIG_PATH) else '⚠️ (Using Defaults)'}")

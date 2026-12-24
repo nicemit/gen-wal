@@ -25,10 +25,10 @@ Gen-Wal is a simple daemon that fires once per day via systemd. The pipeline:
 2. **Derive Seed** — Generates a deterministic or random seed for the run.
 3. **Generate Palette** — Creates a color scheme using the active palette provider.
 4. **Apply Color Strategy** — Transforms the palette using seeded color theory rules.
-5. **Fetch Quote** — Gets a short text from the configured quote provider.
+5. **Fetch Content** — Resolves configured content sources (local goals/reminders by default for new installs), or falls back to the legacy quote provider.
 6. **Generate Image** — Creates a procedural background (mesh, voronoi, waves, ribbons, reaction, aurora, etc.).
 7. **Post-Processing** — Applies vignette and grain effects.
-8. **Layout** — Composes the quote and image using the selected layout engine.
+8. **Layout** — Composes the text and image using the selected layout engine.
 9. **Set Wallpaper** — Updates the desktop background.
 
 ---
@@ -42,7 +42,11 @@ Gen-Wal is a simple daemon that fires once per day via systemd. The pipeline:
 | `color_mode` | Color variation intensity | `minimal`, `balanced`, `vibrant`, `wild` | `balanced` |
 | `image_provider` | Background generator | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `ai` | `ai` |
 | `palette_provider` | Color scheme source | `system_theme`, `theme_palette`, `random` | `system_theme` |
-| `quote_provider` | Quote source | `csv`, `ai` | `ai` |
+| `quote_provider` | Legacy quote source (when content sources are not configured) | `csv`, `ai` | `ai` |
+| `content.sources` | Ordered composable content sources | list of provider names or `{provider, enabled, limit, types, options}` | none (legacy quotes) |
+| `composition.layout` | Override top-level `layout` | `minimal`, `centered` | falls back to `layout` |
+| `composition.include_done` | Include done items in resolved content | `true`, `false` | `false` |
+| `composition.max_items` | Maximum combined content items | integer or `null` | `null` |
 | `layout` | Text composition strategy | `minimal`, `centered` | `minimal` |
 | `layout_hint` | Layout hint from theme | `minimal`, `centered` | `minimal` |
 | `palette_hint` | Palette hint from theme | `dark`, `light`, `warm`, `cool` | `dark` |
@@ -202,6 +206,42 @@ genwal config set profile_path "~/.config/genwal/profiles/my_profile.md"
 
 ---
 
+## Content and Composition
+
+Content lives in `~/.local/share/genwal/content.json` (versioned JSON with
+`title` and `items`; item keys: `id`, `type`, `text`, `done`). Layout/theme and
+display selection live in config, never in the content document:
+
+```json
+{
+  "content": {
+    "sources": [
+      { "provider": "local_json", "enabled": true, "limit": 5, "types": ["goal"] }
+    ]
+  },
+  "composition": {
+    "layout": "minimal",
+    "include_done": false,
+    "max_items": null
+  }
+}
+```
+
+Multiple sources are combined in order. If no `content.sources` are configured
+(existing installations), Gen-Wal keeps using `quote_provider`. New
+installations copy `config.example.json` with `local_json` enabled and create
+the starter goals file. See [CONTENT.md](CONTENT.md) for the full model,
+provider interface, service API, and Phase 2 compatibility notes.
+
+```bash
+genwal content list --json
+genwal content add "Review the week" --type reminder
+genwal content done <id>
+genwal content enable
+```
+
+---
+
 ## Scheduling
 
 ```bash
@@ -232,6 +272,15 @@ genwal schedule show           # Full systemd debug output
 | `genwal palette preview` | Preview 5 color palette variations |
 | `genwal history` | View generated wallpaper history |
 | `genwal history apply <N>` | Restore a previous wallpaper |
+| `genwal content list` | List local content items (`--json`, `--active`, `--type`) |
+| `genwal content add "<text>"` | Add a local content item (`--type`, `--id`, `--done`) |
+| `genwal content update <id>` | Update text/type/done for an item |
+| `genwal content done <id>` | Mark item done or `--undo` |
+| `genwal content remove <id>` | Remove a local content item |
+| `genwal content resolve` | Resolve combined content sources (`--all`, `--json`) |
+| `genwal content enable [provider]` | Opt an existing config into a content source |
+| `genwal content init` | Create the starter local goals file |
+| `genwal content providers` | List registered content providers |
 | `genwal providers list` | List all registered providers |
 | `genwal seed` | Inspect the active deterministic seed |
 | `genwal doctor` | Diagnose paths and config health |

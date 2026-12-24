@@ -11,6 +11,7 @@ CONFIG_PATH = os.path.join(CONFIG_DIR, 'config.json')
 
 XDG_DATA_HOME = os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share'))
 THEMES_DIR = os.path.join(XDG_DATA_HOME, 'genwal', 'themes')
+CONTENT_PATH = os.path.join(XDG_DATA_HOME, 'genwal', 'content.json')
 
 XDG_CACHE_HOME = os.environ.get('XDG_CACHE_HOME', os.path.expanduser('~/.cache'))
 HISTORY_DIR = os.path.join(XDG_CACHE_HOME, 'genwal', 'history')

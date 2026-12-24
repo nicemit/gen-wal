@@ -132,7 +132,10 @@ class WallpaperService:
             for key, value in overrides.items():
                 cfg[key] = value
 
-        theme_name = cfg.get("theme", "minimal")
+        from src.composition.preferences import CompositionPreferences
+
+        composition_prefs = CompositionPreferences.from_config(cfg)
+        theme_name = composition_prefs.theme
         theme_hints = cfg  # The config IS the theme now
 
         env = collect_env_signals()
@@ -153,7 +156,7 @@ class WallpaperService:
         quote_name = cfg.get("quote_provider", "csv")
         image_name = cfg.get("image_provider", "gradient")
         color_mode = cfg.get("color_mode", "balanced")
-        layout_name = cfg.get("layout", cfg.get("layout_hint", "minimal"))
+        layout_name = composition_prefs.layout
 
         emit(f"  ➜ Theme    : {theme_name}")
         emit(f"  ➜ Seed     : {base_seed} ({seed_cfg})")
@@ -165,7 +168,6 @@ class WallpaperService:
         emit(f"  ➜ Canvas   : {width}×{height}")
 
         palette_prov = get_provider('palette', palette_name, cfg)
-        quote_prov = get_provider('quote', quote_name, cfg)
         image_prov = get_provider('image', image_name, cfg)
 
         emit("🎨 Generating Palette...")
@@ -178,8 +180,32 @@ class WallpaperService:
         # Image providers must see the seeded/transformed palette.
         env['palette'] = palette
 
-        emit("📝 Fetching Quote...")
-        quote = quote_prov.generate(base_seed, env, theme_hints)
+        content_providers: list[str] = []
+        quote = None
+        from src.content.service import ContentService
+
+        content_service = ContentService(config=cfg)
+        if composition_prefs.has_enabled_sources:
+            emit("📝 Fetching Content...")
+            content_document = content_service.collect(
+                composition_prefs, seed=base_seed, env=env
+            )
+            if content_document.items:
+                content_providers = [
+                    source.provider
+                    for source in composition_prefs.enabled_sources
+                ]
+                quote = "\n".join(item.text for item in content_document.items)
+                emit(f"    > Content sources: {', '.join(content_providers)}")
+            elif log:
+                print(
+                    "⚠️  Content sources returned no visible items; "
+                    "falling back to the quote provider."
+                )
+        if quote is None:
+            emit("📝 Fetching Quote...")
+            quote_prov = get_provider('quote', quote_name, cfg)
+            quote = quote_prov.generate(base_seed, env, theme_hints)
         emit(f'    > "{quote}"')
 
         emit("🖼️  Generating Image...")
@@ -221,6 +247,7 @@ class WallpaperService:
             quote_provider=quote_name,
             color_mode=color_mode,
             quote=str(quote),
+            content_providers=content_providers,
             created_at=_now_iso(),
         )
 

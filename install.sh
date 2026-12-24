@@ -148,8 +148,10 @@ log "Configuring XDG directories..."
 # Default Core Config (Zero-API Key)
 # --------------------------------------------------
 log "Setting default configuration..."
+CONFIG_WAS_CREATED=0
 if [ ! -f "$CONFIG_DEST" ]; then
     cp "$PROJECT_DIR/config.example.json" "$CONFIG_DEST"
+    CONFIG_WAS_CREATED=1
     log "Copied default configuration to $CONFIG_DEST"
 fi
 
@@ -194,6 +196,11 @@ with open(config_path, "w") as f:
     json.dump(cfg, f, indent=4)
 PY
 log "Saved configuration to $CONFIG_DEST"
+
+if [ "$CONFIG_WAS_CREATED" -eq 1 ]; then
+    log "Initializing starter goals content..."
+    "$PYTHON_EXEC" -c "from src.content import ContentService; ContentService().ensure_local_initialized()"
+fi
 
 # --------------------------------------------------
 # Systemd Service

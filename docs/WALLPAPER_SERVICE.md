@@ -106,3 +106,12 @@ can override auto-detection. Existing configs do not need changes.
 
 - `genwal unset` — restore the wallpaper that was active before Gen-Wal. Safe
   no-op with a message if Gen-Wal's wallpaper is no longer active.
+
+## Content integration (Phase 2)
+
+Generation now consults `CompositionPreferences` from config. When
+`content.sources` is configured, `WallpaperService.generate()` resolves items
+through `src.content.service.ContentService` and uses the visible item text
+instead of the legacy quote provider; if no visible items exist it falls back
+to `quote_provider`. Configs without `content.sources` keep the exact legacy
+quote path. See [CONTENT.md](CONTENT.md).

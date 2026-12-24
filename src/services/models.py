@@ -20,6 +20,7 @@ class GenerationResult:
     quote_provider: str = "ai"
     color_mode: str = "balanced"
     quote: str = ""
+    content_providers: list[str] = field(default_factory=list)
     created_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:

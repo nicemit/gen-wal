@@ -45,7 +45,7 @@ This is not meant to push behavior. It's meant to **exist**.
 Gen-Wal is a small local daemon written in Python that:
 
 - Reads a text-based theme (e.g. Stoic, Builder, Terminal) and applies it to `config.json`
-- Generates a short quote using a local CSV or remote AI provider
+- Reads local goals/reminders (or a legacy CSV/AI quote) as wallpaper text
 - Generates a matching procedural background image (mesh, voronoi, gradient, flow, aurora, waves, ribbons, reaction…)
 - Applies post-processing effects (vignette, grain)
 - Updates the desktop wallpaper automatically via systemd
@@ -95,6 +95,29 @@ genwal config get seed         # Print a specific key
 genwal config set seed random  # Set a key (supports dot notation)
 genwal config set noise.opacity 0.4
 ```
+
+---
+
+## Content (Goals & Reminders)
+
+New installations start with a local goals document at
+`~/.local/share/genwal/content.json`. Content is separate from presentation:
+items are generic text (`goal`, `reminder`, `intention`, `quote`, or custom)
+with a display-only `done` flag. Existing configs keep their quote behaviour
+until content sources are enabled.
+
+```bash
+genwal content list                      # Show local items
+genwal content add "Protect focus time" --type goal
+genwal content add "Call home" --type reminder
+genwal content done <id>                 # Mark an item done
+genwal content resolve --json            # Resolve combined content sources
+genwal content enable                    # Opt an existing install into local goals
+```
+
+See [docs/CONTENT.md](docs/CONTENT.md) for the content model, provider
+registry, composition preferences, storage format, CLI, and compatibility
+details.
 
 Key config options with their valid values:
 
@@ -183,6 +206,10 @@ genwal seed                        # Inspect the active deterministic seed
 genwal palette preview             # Preview 5 color palette variations
 genwal history                     # View generated wallpaper history
 genwal history apply <N>           # Restore a previous wallpaper
+genwal content list                # List local goals/reminders/quotes
+genwal content add "<text>"        # Add content (--type goal|reminder|...)
+genwal content done <id>           # Toggle the display-only done flag
+genwal content resolve             # Resolve configured content sources
 genwal providers list              # List all registered providers
 genwal doctor                      # Diagnose paths and config health
 genwal logs                        # Tail the systemd service logs

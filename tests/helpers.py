@@ -35,6 +35,7 @@ def isolated_xdg():
             "CONFIG_PATH": str(config_home / "genwal" / "config.json"),
             "XDG_DATA_HOME": str(data_home),
             "THEMES_DIR": str(data_home / "genwal" / "themes"),
+            "CONTENT_PATH": str(data_home / "genwal" / "content.json"),
             "XDG_CACHE_HOME": str(cache_home),
             "HISTORY_DIR": str(cache_home / "genwal" / "history"),
             "XDG_STATE_HOME": str(state_home),

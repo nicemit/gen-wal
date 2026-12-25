@@ -53,6 +53,9 @@ PREFERENCE_OVERRIDES_DESCRIPTION = (
     "are merged with the saved preferences. See get_wallpaper_preferences "
     "with include_options=true for valid values."
 )
+BACKGROUND_PATTERNS = (
+    "mesh, gradient, noise, flow, voronoi, aurora, waves, ribbons, reaction"
+)
 LENGTH_DESCRIPTION = (
     "number = reference px on a 1080p canvas (adapted to the display), "
     "'<n>px' = exact pixels, '<n>%' = percent of the canvas"
@@ -653,8 +656,10 @@ def create_server(
             dict[str, Any] | None,
             Field(
                 description=(
-                    "Background request: {kind:'generated'}, "
-                    "{kind:'image_provider',image_provider:'mesh'}, "
+                    "Background request: {kind:'generated'} (uses the configured "
+                    "image provider; 'ai' without an API key falls back to 'mesh'), "
+                    "{kind:'image_provider',image_provider:<name>} where name is a "
+                    "procedural pattern: " + BACKGROUND_PATTERNS + ", "
                     "{kind:'user_file',path:'/abs/image.png'} or "
                     "{kind:'current_desktop'}"
                 )
@@ -1305,7 +1310,8 @@ def create_server(
                     "Optional new background request. Defaults to the current "
                     "original desktop background. Same forms as create_wallpaper: "
                     "{kind:'current_desktop'}, {kind:'user_file',path:...}, "
-                    "{kind:'generated'}, or {kind:'image_provider',image_provider:...}"
+                    "{kind:'generated'}, or {kind:'image_provider',image_provider:...} "
+                    "with one of: " + BACKGROUND_PATTERNS
                 )
             ),
         ] = None,

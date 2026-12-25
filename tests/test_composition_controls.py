@@ -526,3 +526,19 @@ class TestNoKeyDefaults(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBackgroundPatternList(unittest.TestCase):
+    def test_mcp_pattern_list_matches_registered_image_providers(self):
+        from src.providers.base import list_registered_providers
+        from src.providers import auto_register
+
+        auto_register()
+
+        try:
+            from src.mcp_server import server
+        except ImportError:
+            self.skipTest("mcp package not installed")
+        listed = {name.strip() for name in server.BACKGROUND_PATTERNS.split(",")}
+        registered = set(list_registered_providers()["image"]) - {"ai"}
+        self.assertEqual(listed, registered)

@@ -205,6 +205,11 @@ Background request kinds:
 {"kind": "current_desktop"}
 ```
 
+`image_provider` is one of the procedural patterns `mesh`, `gradient`, `noise`,
+`flow`, `voronoi`, `aurora`, `waves`, `ribbons` or `reaction`. `generated` uses
+the configured default provider; if that is `ai` and no API key is set, it
+falls back to `mesh`, so pass an explicit `image_provider` to vary the pattern.
+
 Image files must be local JPEG, PNG, or WEBP files within the size and pixel
 limits (50 MiB / 50 megapixels). Remote image URLs are rejected.
 

@@ -10,3 +10,5 @@ my_quotes.yaml
 *.log
 config.yaml
 *.polli
+
+graphify-out/

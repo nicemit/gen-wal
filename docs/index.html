@@ -151,7 +151,12 @@
 
                         <div class="mt-6 flex flex-col items-center text-sm md:text-base font-mono space-y-4">
                             <p class="text-neutral-500 text-center">
-                                KDE Plasma &amp; GNOME. Runs locally; AI backgrounds are optional.
+                                KDE Plasma &amp; GNOME. Installs the latest release. No API key needed; AI is optional.
+                            </p>
+                            <p class="text-neutral-600 text-center text-xs md:text-sm">
+                                Options: <code class="text-neutral-400">| bash -s -- --version 2.0.0</code>
+                                · <code class="text-neutral-400">--mcp</code> for AI agent support
+                                · <code class="text-neutral-400">--yes</code> for non-interactive installs
                             </p>
                             <div class="flex flex-wrap gap-4 justify-center mt-4">
                                 <a href="documentation.html" class="bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-300 font-medium px-6 py-3 rounded-lg text-sm shadow-md transition-all hover:scale-105">
@@ -197,8 +202,9 @@
                 Five Composition Presets
             </h2>
             <p class="text-center text-neutral-500 max-w-2xl mx-auto mb-12 font-light text-lg">
-                The same goals, five design systems. Adaptive layout, typography that scales with your display,
-                safe areas for icons, docks and panels, and automatic contrast over any background.
+                The same goals, five design systems. Adaptive typography that stays comfortable from 1080p to
+                ultrawide, configurable position, sizes, margins and spacing, safe areas for icons, docks and
+                panels, and automatic contrast over any background.
             </p>
             <div id="presets-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 max-w-7xl mx-auto px-4 w-full"></div>
             <p class="text-center text-xs text-neutral-600 mt-6 font-mono">
@@ -232,16 +238,16 @@
                 const features = [
                     ["📝", "Generic content documents", "Goals, reminders, intentions, quotes or your own types, with a display-only done flag. Combine several content sources in order."],
                     ["🖼️", "Any background", "Nine procedural image providers, optional AI backgrounds, a local image file, or the wallpaper you already have."],
-                    ["🎛️", "Five presets", "Minimal, editorial, artistic, futuristic and photography, each with its own typography and layout system."],
+                    ["🎛️", "Five presets", "Minimal, editorial, artistic, futuristic and photography, each with its own typography and layout system. Move the text, change sizes, margins and spacing with genwal composition."],
                     ["🔤", "Exact text", "Text is drawn by Pillow, never by an image model. Wording is exact and your content never leaves your machine."],
                     ["🖥️", "KDE Plasma & GNOME", "Desktop backends with explicit capability detection. Unsupported operations return clear errors, never approximations."],
                     ["🛡️", "Safe apply & restore", "The complete original wallpaper configuration is captured before applying. genwal unset restores it only while Gen-Wal's wallpaper is still active."],
                     ["🗂️", "Catalog with stable IDs", "Every wallpaper gets a wp_… ID. Generate, preview and apply are separate steps; applying never regenerates."],
                     ["🔁", "Background-only refresh", "Re-render a wallpaper's exact saved content, palette, typography and layout over a new background."],
                     ["⏱️", "Change detection", "An optional systemd user timer notices when you change your wallpaper and recomposes over it after a delay."],
-                    ["🤖", "MCP server", "An optional stdio MCP server gives AI agents 19 tools for wallpapers and content, plus image and metadata resources."],
+                    ["🤖", "MCP server", "An optional stdio MCP server gives AI agents 20 tools for wallpapers, layout preferences and content, plus image and metadata resources."],
                     ["🔗", "One service layer", "The CLI and the MCP server share the same catalog and services, so IDs created in one work in the other."],
-                    ["🔒", "Local-first", "No accounts, analytics or network listener. AI backgrounds are optional and fall back to local generation."],
+                    ["🔒", "Local-first", "No accounts, analytics or network listener. Works without an API key; AI quotes and backgrounds are opt-in with genwal ai enable."],
                 ];
                 document.getElementById('features-grid').innerHTML = features.map(([icon, title, body]) => `
                     <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-accent/40 transition-colors">
@@ -314,6 +320,7 @@
                 <div class="bg-card border border-neutral-800 rounded-xl p-8 font-mono text-sm sm:text-base space-y-5 text-neutral-400 shadow-xl overflow-x-auto h-full">
                     <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal content add "Ship the release" --type goal</code></div>
                     <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal preview --preset editorial</code></div>
+                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal composition set position.horizontal right</code></div>
                     <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal run</code></div>
                     <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal refresh wp_3f2a9c1d8e7b6a50</code></div>
                     <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal auto-compose enable --mode background_only</code></div>
@@ -326,7 +333,7 @@
                 <div class="p-8 rounded-xl border border-neutral-800 bg-card shadow-lg h-full">
                     <p class="text-neutral-400 font-light leading-relaxed text-lg mb-4">
                         <code class="text-neutral-300">genwal mcp</code> runs an optional local stdio server with
-                        19 tools. No network listener, no shell access, and API keys are never returned.
+                        20 tools. No network listener, no shell access, and API keys are never returned.
                     </p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-neutral-500 mb-6">
                         <span>create_wallpaper</span><span>get_content</span>
@@ -341,9 +348,10 @@
                         <span>list_presets</span><span></span>
                         <span>get_wallpaper_preferences</span><span></span>
                         <span>set_wallpaper_preferences</span><span></span>
+                        <span>reset_wallpaper_preferences</span><span></span>
                     </div>
-                    <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-4 font-mono text-xs sm:text-sm text-neutral-300 overflow-x-auto whitespace-pre">~/.gen-wal/venv/bin/pip install -r ~/.gen-wal/requirements-mcp.txt
-genwal mcp</div>
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-4 font-mono text-xs sm:text-sm text-neutral-300 overflow-x-auto whitespace-pre">curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
+claude mcp add gen-wal -- genwal mcp</div>
                     <p class="text-neutral-500 font-light mt-4">
                         <a href="documentation.html?doc=MCP" class="text-accent hover:underline">MCP documentation →</a>
                     </p>

@@ -43,17 +43,22 @@ can be run manually). There is no long-running daemon. Each run:
 | `theme` | Active theme name | any theme in `themes/` | `minimal` |
 | `seed` | Generation seed mode | `auto`, `random`, or integer | `auto` |
 | `color_mode` | Color variation intensity | `minimal`, `balanced`, `vibrant`, `wild` | `balanced` |
-| `image_provider` | Background generator | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `ai` | `ai` |
+| `image_provider` | Background generator | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `ai` | `mesh` |
 | `palette_provider` | Color scheme source | `system_theme`, `theme_palette`, `random` | `system_theme` |
-| `quote_provider` | Legacy quote source (when content sources are not configured) | `csv`, `ai` | `ai` |
+| `quote_provider` | Legacy quote source (when content sources are not configured) | `csv`, `ai` | `csv` |
 | `content.sources` | Ordered composable content sources | list of provider names or `{provider, enabled, limit, types, options}` | none (legacy quotes) |
 | `composition.layout` | Override top-level `layout` | `minimal`, `centered` | falls back to `layout` |
 | `composition.preset` | Visual composition preset | `minimal`, `editorial`, `artistic`, `futuristic`, `photography` | derived from `layout` |
 | `composition.show_title` | Render the content document title | `true`, `false` | `true` |
 | `composition.include_done` | Include done items in resolved content | `true`, `false` | `false` |
 | `composition.max_items` | Maximum combined content items | integer or `null` | `null` |
-| `composition.typography` | Font family/weight, scale, spacing, alignment, wrapping | object | preset defaults |
-| `composition.safe_area` | Margins and icon/dock/panel/taskbar zones | object | 5.5% base margin |
+| `composition.typography` | Heading, item and secondary sizes, family, weight, line height, letter spacing, alignment, wrapping | object | preset defaults |
+| `composition.position` | `horizontal` (`left`/`center`/`right`/`"N%"`), `vertical` (`top`/`center`/`bottom`/`"N%"`), `offset_x`, `offset_y` | object | preset defaults |
+| `composition.spacing` | `margin_x`, `margin_y` (lengths), `item`, `section` (em) | object | preset defaults |
+| `composition.max_width` | Maximum text block width (length) | number, `"Npx"`, `"N%"` or `null` | preset measure |
+| `composition.columns` | Column layout | `auto`, `1`, `2`, `3` | `auto` |
+| `composition.design_version` | Layout system | `2` (adaptive), `1` (original) | `2` |
+| `composition.safe_area` | Extra insets and icon/dock/panel/taskbar zones | object | preset margins |
 | `composition.contrast` | Automatic contrast, tone, scrim, shadow | object | enabled, ratio 4.5, auto tone |
 | `layout` | Legacy composition strategy | `minimal`, `centered` | `minimal` |
 | `layout_hint` | Layout hint from theme | `minimal`, `centered` | `minimal` |
@@ -63,9 +68,16 @@ can be run manually). There is no long-running daemon. Each run:
 | `automation` | Scheduled auto-compose | see [Background composition and auto-compose](#background-composition-and-auto-compose) | disabled |
 | `wallpaper_backend` | Desktop backend override | `auto`, `kde`, `gnome` | `auto` |
 
-Defaults marked `ai` are the values in `config.example.json`, which the
-installer copies. Without an OpenRouter API key the `ai` image provider falls
-back to `mesh` and the `ai` quote provider falls back to `csv`.
+Defaults are the values in `config.example.json`, which the installer copies.
+Gen-Wal needs no API key: the defaults use the local `mesh` generator and the
+bundled quotes. Run `genwal ai enable --key <key>` to switch to the `ai`
+providers. If an `ai` provider is selected without a key, Gen-Wal uses `mesh`
+and `csv` without contacting the AI service.
+
+Composition lengths: a number is reference pixels on a 1080p display (adapted
+to the actual display), `"40px"` is exact pixels and `"5%"` is a percentage of
+the canvas width or height. Run `genwal composition options` for every field,
+its valid values and each preset's defaults.
 
 ---
 
@@ -141,16 +153,26 @@ CSV format: one quote per line.
 
 ### AI (OpenRouter by default)
 
+```bash
+genwal ai enable --key sk-or-...    # stores the key, picks a free model, sets quote_provider/image_provider to ai
+genwal ai enable --quotes-only      # AI quotes only (key from OPENROUTER_API_KEY)
+genwal ai status
+genwal ai disable [--forget-key]    # back to csv/mesh
+```
+
+This writes:
+
 ```json
 "quote_provider": "ai",
 "ai": {
   "backend": "openrouter",
-  "api_key": "YOUR_OPENROUTER_API_KEY",
+  "api_key": "sk-or-...",
   "model": "google/gemma-4-31b-it:free"
 }
 ```
 
-Uses the OpenRouter chat API. The key can also come from `OPENROUTER_API_KEY`. Falls back to CSV if the request fails.
+Uses the OpenRouter chat API. The key can also come from `OPENROUTER_API_KEY`.
+Without a key, or if the request fails, quotes come from the CSV list.
 
 ---
 
@@ -218,10 +240,15 @@ display selection live in config, never in the content document:
     "max_items": null,
     "typography": {
       "family": "sans",
+      "item_size": 28,
+      "heading_size": 40,
       "alignment": "left",
-      "wrap": "normal",
-      "scale": 1.0
+      "wrap": "normal"
     },
+    "position": { "horizontal": "left", "vertical": "center", "offset_x": 0, "offset_y": 0 },
+    "spacing": { "margin_x": "7%", "margin_y": "8.5%", "item": 0.9, "section": 1.1 },
+    "max_width": null,
+    "columns": "auto",
     "safe_area": {
       "icons": { "side": "left", "size": 80 },
       "dock": 60,
@@ -244,6 +271,18 @@ the starter goals file. See [CONTENT.md](CONTENT.md) for the full content
 model, provider interface, service API, and compatibility notes, and
 [COMPOSITION.md](COMPOSITION.md) for presets, typography, safe areas, contrast
 handling, adaptive layouts, and visual examples.
+
+Composition values are validated before they are saved, whether they come from
+`genwal composition set`, `genwal config set composition.*`,
+`genwal config load` or the MCP `set_wallpaper_preferences` tool:
+
+```bash
+genwal composition show
+genwal composition set position.vertical bottom
+genwal composition set typography.item_size 26
+genwal composition reset position
+genwal composition options
+```
 
 ```bash
 genwal content list --json
@@ -318,11 +357,14 @@ state machine, stale-job/race/crash recovery, and safety details.
 ## MCP server (optional)
 
 The optional MCP server exposes wallpaper and content tools to AI agents over
-stdio. It requires `mcp>=2,<3`; the base install works without it. Install it
-into Gen-Wal's virtual environment:
+stdio. It requires `mcp>=2,<3`; the base install works without it. Answer `y`
+to the installer's MCP question, pass `--mcp`, or install it into Gen-Wal's
+virtual environment later:
 
 ```bash
-~/.gen-wal/venv/bin/pip install -r ~/.gen-wal/requirements-mcp.txt
+curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
+# or
+~/.gen-wal/venv/bin/python -m pip install -r ~/.gen-wal/requirements-mcp.txt
 genwal mcp
 ```
 
@@ -381,6 +423,13 @@ genwal schedule show           # Full systemd debug output
 | `genwal auto-compose enable` | Enable auto-compose and install user timer |
 | `genwal auto-compose disable` | Disable auto-compose and remove user timer |
 | `genwal auto-compose check` | Run one external-change check (`--json`, `--display`) |
+| `genwal composition show` | Show saved composition preferences (`--json`) |
+| `genwal composition set <key> <value>` | Set a composition value, e.g. `position.horizontal right` |
+| `genwal composition reset [field...]` | Reset fields (or everything) to preset defaults |
+| `genwal composition options` | List every composition field, valid values and preset defaults |
+| `genwal ai status` | Show whether AI quotes/images are enabled and a key is set |
+| `genwal ai enable [--key KEY]` | Enable AI (`--backend`, `--quotes-only`, `--images-only`, `--no-model-lookup`) |
+| `genwal ai disable` | Use local images and quotes again (`--forget-key`) |
 | `genwal mcp` | Run optional stdio MCP server (requires `requirements-mcp.txt`) |
 | `genwal providers list` | List all registered providers |
 | `genwal providers create <image\|palette\|quote> <name>` | Scaffold a user provider |
@@ -389,3 +438,4 @@ genwal schedule show           # Full systemd debug output
 | `genwal status` | Show the daily systemd timer status |
 | `genwal logs` | Tail systemd service logs |
 | `genwal uninstall` | Completely remove Gen-Wal |
+| `genwal --version` | Print the installed version |

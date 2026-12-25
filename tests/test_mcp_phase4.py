@@ -62,6 +62,7 @@ REQUIRED_TOOLS = {
     "get_display_info",
     "get_wallpaper_preferences",
     "set_wallpaper_preferences",
+    "reset_wallpaper_preferences",
     "list_presets",
     "refresh_wallpaper",
     "get_content",
@@ -179,7 +180,7 @@ class TestMcpRegistration(unittest.TestCase):
 
             tools, templates = asyncio.run(inspect())
             by_name = {tool.name: tool for tool in tools}
-            self.assertEqual(len(tools), 19)
+            self.assertEqual(len(tools), 20)
             self.assertTrue(REQUIRED_TOOLS.issubset(by_name))
             self.assertIn("get_current_background", by_name)
             self.assertIn("compose_current_wallpaper", by_name)
@@ -1113,7 +1114,7 @@ class TestMcpStdioHandshake(unittest.TestCase):
             initialized, tools, templates = asyncio.run(handshake())
             self.assertIsNotNone(initialized)
             names = {tool.name for tool in tools.tools}
-            self.assertEqual(len(names), 19)
+            self.assertEqual(len(names), 20)
             self.assertIn("refresh_wallpaper", names)
             self.assertTrue(REQUIRED_TOOLS.issubset(names))
             uris = {tpl.uri_template for tpl in templates.resource_templates}

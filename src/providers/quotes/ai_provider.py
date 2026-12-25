@@ -10,6 +10,13 @@ class AIQuoteProvider(QuoteProvider):
         return "ai"
 
     def generate(self, seed: int, env: dict, theme_hints: dict):
+        from src.ai_setup import missing_key_reason
+
+        ai_config = self.config.get("ai", {}) if "ai" in self.config else self.config
+        reason = missing_key_reason(ai_config)
+        if reason:
+            print(f"ℹ️ AI quotes skipped: {reason}. Using the bundled quotes.")
+            return get_provider('quote', 'csv', self.config).generate(seed, env, theme_hints)
         try:
             # 1. Build prompt
             style_desc = theme_hints.get("quote_style", "abstract")

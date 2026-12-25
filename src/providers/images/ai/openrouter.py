@@ -1,6 +1,5 @@
 import base64
 import math
-import os
 from io import BytesIO
 
 import requests
@@ -11,7 +10,9 @@ DEFAULT_TEXT_MODEL = "google/gemma-4-31b-it:free"
 DEFAULT_IMAGE_MODEL = "bytedance-seed/seedream-5-0-flash"
 
 def _headers(config: dict) -> dict:
-    api_key = config.get("api_key") or os.environ.get("OPENROUTER_API_KEY", "")
+    from src.ai_setup import resolve_api_key
+
+    api_key = resolve_api_key(config, "openrouter")
     if not api_key:
         raise ValueError("OpenRouter requires an 'api_key' in the ai config block or OPENROUTER_API_KEY env var.")
     return {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}

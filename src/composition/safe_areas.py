@@ -136,6 +136,7 @@ def resolve_safe_area(
     base_ratio: float = 0.055,
     min_base: int = 12,
     min_usable_ratio: float = 0.2,
+    base_insets: Mapping[str, float] | None = None,
 ) -> SafeArea:
     """Resolve safe area configuration into a pixel rectangle.
 
@@ -149,6 +150,9 @@ def resolve_safe_area(
     Zones accept a number/percentage or ``{"side": ..., "size": ...}`` and are
     added on top of the per-side inset.  Insets are compressed if they would
     leave less than 20% of either dimension usable.
+
+    ``base_insets`` replaces the default uniform inset (``base_ratio`` of the
+    short edge) with per-side pixel values before configuration is applied.
     """
     width = int(width)
     height = int(height)
@@ -161,6 +165,10 @@ def resolve_safe_area(
 
     base = max(min_base, int(round(min(width, height) * base_ratio)))
     insets = {"left": base, "right": base, "top": base, "bottom": base}
+    if base_insets is not None:
+        for side in SIDES:
+            if side in base_insets:
+                insets[side] = max(0, int(round(float(base_insets[side]))))
 
     for side in SIDES:
         if side in cfg and cfg[side] is not None:

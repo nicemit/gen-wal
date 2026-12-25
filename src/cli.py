@@ -16,7 +16,12 @@ from src.history import list_history, apply_history
 from src.content.cli import add_content_parser, run_content_command
 
 def main():
+    from src.version import __version__
+
     parser = argparse.ArgumentParser(description="Gen-Wal: Deterministic Generative Wallpaper Daemon")
+    parser.add_argument(
+        "--version", "-V", action="version", version=f"genwal {__version__}"
+    )
     subparsers = parser.add_subparsers(dest="command")
 
     from src.composition.preferences import SUPPORTED_PRESETS
@@ -130,6 +135,14 @@ def main():
 
     # genwal content
     add_content_parser(subparsers)
+
+    # genwal composition
+    from src.composition.cli import add_composition_parser
+    add_composition_parser(subparsers)
+
+    # genwal ai
+    from src.ai_setup import add_ai_parser
+    add_ai_parser(subparsers)
 
     # genwal auto-compose
     auto_parser = subparsers.add_parser(
@@ -254,6 +267,19 @@ def main():
             print(f"📝 Opening config file: {CONFIG_PATH}")
             editor = os.environ.get('EDITOR', 'nano')
             subprocess.run([editor, CONFIG_PATH])
+        elif getattr(args, 'subcommand', None) == "set" and args.key.startswith("composition."):
+            from src.composition.cli import nested_update, parse_cli_value
+            from src.content.models import ContentError
+            from src.services.wallpaper_service import WallpaperService
+
+            value = parse_cli_value(args.value)
+            try:
+                WallpaperService().set_wallpaper_preferences(nested_update(args.key, value))
+            except ContentError as exc:
+                print(f"❌ {exc}", file=sys.stderr)
+                print("   See valid values with: genwal composition options", file=sys.stderr)
+                sys.exit(1)
+            print(f"✅ Set {args.key} = {json.dumps(value)}")
         elif getattr(args, 'subcommand', None) == "set":
             from src.config import update_config_path
             
@@ -308,6 +334,11 @@ def main():
                 "composition.contrast.tone": ["auto", "dark", "light"],
                 "composition.typography.alignment": ["left", "center", "right"],
                 "composition.typography.wrap": ["normal", "balanced"],
+                "composition.position.horizontal": ["left", "center", "right"],
+                "composition.position.vertical": ["top", "center", "bottom"],
+                "composition.columns": ["auto", "1", "2", "3"],
+                "composition.design_version": ["1", "2"],
+                "composition.show_title": ["true", "false"],
                 "color_mode": ["minimal", "balanced", "vibrant", "wild"],
                 "layout_hint": ["minimal", "centered"],
                 "palette_hint": ["dark", "light", "warm", "cool"],
@@ -632,6 +663,14 @@ register_provider("{args.type}", {class_name}, origin="user")
             
     elif args.command == "content":
         sys.exit(run_content_command(args))
+
+    elif args.command == "composition":
+        from src.composition.cli import run_composition_command
+        sys.exit(run_composition_command(args))
+
+    elif args.command == "ai":
+        from src.ai_setup import run_ai_command
+        sys.exit(run_ai_command(args))
 
     elif args.command in ("auto-compose", "automation"):
         from src.services.automation_service import (

@@ -1032,8 +1032,13 @@ class WallpaperService:
                 pass
         return result
 
-    def get_wallpaper_preferences(self) -> dict[str, Any]:
-        from src.composition.preferences import CompositionPreferences
+    def get_wallpaper_preferences(self, *, include_options: bool = False) -> dict[str, Any]:
+        """Return saved visual preferences.
+
+        ``include_options`` adds the composition reference (valid values,
+        units and per-preset defaults) for clients that edit preferences.
+        """
+        from src.composition.preferences import CompositionPreferences, composition_reference
         from src.composition.presets import PRESETS, list_presets
 
         cfg = self._load_config()
@@ -1041,7 +1046,7 @@ class WallpaperService:
         resolution = cfg.get("resolution", {}) or {}
         bg_prefs = cfg.get("background", {}) if isinstance(cfg.get("background"), Mapping) else {}
         automation = cfg.get("automation", {}) if isinstance(cfg.get("automation"), Mapping) else {}
-        return {
+        result = {
             "composition": prefs.to_dict(),
             "resolution": {
                 "width": int(resolution.get("width", 1920) or 1920),
@@ -1062,6 +1067,34 @@ class WallpaperService:
                 for name, spec in PRESETS.items()
             },
         }
+        if include_options:
+            result["composition_options"] = composition_reference()
+        return result
+
+    def reset_wallpaper_preferences(
+        self, fields: list[str] | tuple[str, ...] | None = None
+    ) -> dict[str, Any]:
+        """Reset saved composition values to their preset defaults.
+
+        ``fields`` are composition field names or dotted paths such as
+        ``typography.item_size``; ``None`` resets every visual field.
+        """
+        from src.composition.preferences import CompositionPreferences, reset_composition_paths
+
+        if fields is not None and not isinstance(fields, (list, tuple)):
+            raise ContentError("fields must be a list of composition field names")
+        reset_composition_paths({}, list(fields or []))
+
+        def mutate(cfg: dict[str, Any]) -> None:
+            composition = cfg.get("composition")
+            if not isinstance(composition, dict):
+                composition = {}
+            cfg["composition"] = reset_composition_paths(composition, list(fields or []))
+            CompositionPreferences.from_config(cfg)
+
+        mutator = self._config_mutator or config.mutate_config
+        mutator(mutate)
+        return self.get_wallpaper_preferences()
 
     def set_wallpaper_preferences(
         self, updates: Mapping[str, Any]
@@ -1071,7 +1104,12 @@ class WallpaperService:
         Only whitelisted visual, resolution and background keys are writable;
         content, provider credentials and automation secrets are not exposed.
         """
-        from src.composition.preferences import CompositionPreferences
+        from src.composition.preferences import (
+            COMPOSITION_FIELDS,
+            CompositionPreferences,
+            check_composition_fields,
+            merge_composition_updates,
+        )
 
         if not isinstance(updates, Mapping):
             raise ContentError("Preferences must be an object")
@@ -1082,29 +1120,13 @@ class WallpaperService:
             if not isinstance(nested, Mapping):
                 raise ContentError("composition must be an object")
             composition_updates.update(dict(nested))
-        allowed_composition = {
-            "preset",
-            "show_title",
-            "include_done",
-            "max_items",
-            "typography",
-            "safe_area",
-            "contrast",
-            "layout",
-            "theme",
-        }
         for key in list(raw_updates):
-            if key in allowed_composition:
+            if key in COMPOSITION_FIELDS:
                 composition_updates[key] = raw_updates.pop(key)
         unknown = sorted(set(raw_updates) - {"resolution", "background"})
         if unknown:
             raise ContentError(f"Unsupported preference field(s): {', '.join(unknown)}")
-        unknown_composition = sorted(set(composition_updates) - allowed_composition)
-        if unknown_composition:
-            raise ContentError(
-                "Unsupported composition preference(s): "
-                + ", ".join(unknown_composition)
-            )
+        check_composition_fields(composition_updates)
 
         resolution_update = raw_updates.get("resolution")
         if resolution_update is not None:
@@ -1118,8 +1140,9 @@ class WallpaperService:
                 composition = cfg.get("composition")
                 if not isinstance(composition, dict):
                     composition = {}
-                composition.update(composition_updates)
-                cfg["composition"] = composition
+                cfg["composition"] = merge_composition_updates(
+                    composition, composition_updates
+                )
                 CompositionPreferences.from_config(cfg)
             if resolution_update is not None:
                 current = cfg.get("resolution")

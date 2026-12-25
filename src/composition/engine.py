@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Iterable, Mapping, Sequence
 
 from PIL import Image, ImageDraw
@@ -39,9 +39,12 @@ from src.composition.color import (
     worst_case_gray,
 )
 from src.composition.preferences import (
+    ALIGNMENTS,
     CompositionPreferences,
     ContrastPreferences,
     TypographyPreferences,
+    anchor_fraction,
+    resolve_length,
 )
 from src.composition.presets import PresetSpec, get_preset
 from src.composition.safe_areas import SafeArea, resolve_safe_area
@@ -230,6 +233,7 @@ class LayoutPlan:
     title_omitted: bool = False
     fits: bool = False
     horizontal_ok: bool = True
+    within_fill: bool = True
 
     def content_boxes(self) -> list[tuple[int, int, int, int]]:
         boxes: list[tuple[int, int, int, int]] = []
@@ -353,8 +357,30 @@ class _Planner:
         self.typo = prefs.typography
         self.width = width
         self.height = height
-        self.safe = resolve_safe_area(prefs.safe_area, width, height)
+        self.adaptive = prefs.design_version >= 2
+        short_edge = max(1, min(width, height))
+        # Lengths follow the short edge; type grows more slowly than the
+        # display so large panels do not get billboard-sized text.
+        self.layout_scale = short_edge / 1080.0
+        self.type_scale = self.layout_scale ** 0.85
+        self.focus_band = 0.0
+        if self.adaptive:
+            self.safe = resolve_safe_area(
+                prefs.safe_area, width, height, base_insets=self._adaptive_insets()
+            )
+        else:
+            self.safe = resolve_safe_area(prefs.safe_area, width, height)
         self.styles = _resolve_roles(spec, self.typo, width=width, height=height)
+        if self.adaptive:
+            self.styles = replace(self.styles, align=self._adaptive_alignment())
+        self.item_gap_em = spec.item_gap
+        self.section_gap_em = spec.header_gap
+        if self.adaptive:
+            spacing = prefs.spacing
+            self.item_gap_em = spacing.item if spacing.item is not None else spec.item_spacing
+            self.section_gap_em = (
+                spacing.section if spacing.section is not None else spec.section_spacing
+            )
 
         items = list(document.items)
         if not prefs.include_done:
@@ -373,6 +399,9 @@ class _Planner:
             len(self.items) == 1 and self.items[0].type == "quote"
         )
 
+        if self.adaptive:
+            self._init_adaptive_sizes()
+            return
         design_base = (
             self.typo.base_size
             if self.typo.base_size is not None
@@ -393,8 +422,107 @@ class _Planner:
             max(4, min(readable, max(4, int(round(self.max_body * 0.5))))),
         )
 
+    # -------------------------------------------------------- adaptive system
+    def _adaptive_insets(self) -> dict[str, float]:
+        """Default margins, including a centered focus zone on ultrawide panels.
+
+        Text placed at the far edge of a 21:9 or 32:9 display sits outside the
+        natural field of view, so on displays wider than 2:1 the side margins
+        start from a 2:1 focus zone instead of the physical edge.
+        """
+        width, height = self.width, self.height
+        spec = self.spec
+        spacing = self.prefs.spacing
+        focus_width = min(float(width), 2.0 * height)
+        self.focus_band = max(0.0, (width - focus_width) / 2.0)
+        if spacing.margin_x is not None:
+            horizontal = resolve_length(spacing.margin_x, width, self.layout_scale)
+        else:
+            horizontal = self.focus_band + focus_width * spec.margin_x
+        if spacing.margin_y is not None:
+            vertical = resolve_length(spacing.margin_y, height, self.layout_scale)
+        else:
+            vertical = height * spec.margin_y
+        return {"left": horizontal, "right": horizontal, "top": vertical, "bottom": vertical}
+
+    def _adaptive_alignment(self) -> str:
+        if self.typo.alignment:
+            return self.typo.alignment
+        horizontal = self.prefs.position.horizontal
+        if horizontal in ALIGNMENTS:
+            return horizontal
+        return self.spec.align
+
+    def _role_target(self, preferred: Any, design: float, role_scale: float) -> float:
+        """Resolve a preferred role size into device pixels."""
+        if isinstance(preferred, str) and preferred.endswith("px"):
+            return float(preferred[:-2]) * role_scale
+        value = float(preferred) if preferred is not None else design
+        return value * self.type_scale * self.typo.scale * role_scale
+
+    def _init_adaptive_sizes(self) -> None:
+        typo = self.typo
+        spec = self.spec
+        item_pref = typo.item_size if typo.item_size is not None else typo.base_size
+        item_target = self._role_target(item_pref, spec.item_size, typo.body_scale)
+        heading_target = self._role_target(
+            typo.heading_size, spec.heading_size, typo.title_scale
+        )
+        secondary_target = self._role_target(
+            typo.secondary_size, spec.secondary_size, typo.label_scale
+        )
+        item_target = max(5.0, item_target)
+        self.title_ratio = max(0.2, heading_target / item_target)
+        self.label_ratio = max(0.2, secondary_target / item_target)
+
+        count = len(self.items)
+        total_chars = sum(len(item.text or "") for item in self.items)
+        average_chars = total_chars / count if count else 0.0
+        explicit_px = isinstance(item_pref, str)
+        if explicit_px:
+            count_factor = 1.0
+        elif count <= 2:
+            count_factor = 1.12
+        elif count <= 4:
+            count_factor = 1.05
+        elif count <= 7:
+            count_factor = 1.0
+        else:
+            count_factor = 0.94
+        if not explicit_px and average_chars > 70:
+            count_factor *= 0.94
+        self.max_body = max(5, int(round(item_target * count_factor)))
+        readable = max(10, int(round(14 * self.type_scale)))
+        self.min_body = min(
+            self.max_body,
+            max(readable, int(round(self.max_body * 0.45))),
+        )
+        # Never let the block fill the whole safe area; a little air above and
+        # below keeps compositions from looking cramped.
+        self.fill_limit = 0.86
+
+        position = self.prefs.position
+        horizontal = position.horizontal or self.typo.alignment or spec.align
+        vertical = position.vertical or spec.valign
+        self.h_fraction = anchor_fraction(horizontal)
+        # Named "center" uses the optical center, slightly above geometric.
+        self.v_fraction = 0.46 if vertical == "center" else anchor_fraction(vertical)
+        self.offset_x = resolve_length(position.offset_x, self.width, self.layout_scale)
+        self.offset_y = resolve_length(position.offset_y, self.height, self.layout_scale)
+        self.max_width_px = (
+            resolve_length(self.prefs.max_width, self.width, self.layout_scale)
+            if self.prefs.max_width is not None
+            else None
+        )
+
     # -------------------------------------------------------------- text utils
     def _sizes(self, body_size: int) -> tuple[int, int, int]:
+        if self.adaptive:
+            floor = min(body_size, max(9, int(round(11 * self.type_scale))))
+            title = max(floor, int(round(body_size * self.title_ratio)))
+            label = max(floor, int(round(body_size * self.label_ratio)))
+            quote = max(4, int(round(body_size * self.spec.quote_size_ratio)))
+            return title, label, quote
         body_scale = max(1e-6, self.typo.body_scale)
         title = max(
             4,
@@ -585,6 +713,20 @@ class _Planner:
     # ---------------------------------------------------------------- geometry
     def _candidate_columns(self) -> list[int]:
         count = len(self.items)
+        if self.adaptive:
+            requested = self.prefs.columns
+            if requested != "auto":
+                return [max(1, min(int(requested), max(1, count)))]
+            if count <= 1 or not self.spec.allow_columns:
+                return [1]
+            candidates = [1]
+            min_col = self.spec.column_measure * self.min_body
+            gap = self.min_body * 1.75
+            if count >= 6 and self.safe.width >= min_col * 2 + gap:
+                candidates.append(2)
+            if count >= 12 and self.safe.width >= min_col * 3 + gap * 2:
+                candidates.append(3)
+            return candidates
         if count <= 1 or not self.spec.allow_columns:
             return [1]
         candidates = [1]
@@ -603,6 +745,8 @@ class _Planner:
 
     def _geometry(self, body_size: int, columns: int) -> tuple[float, float, float, float, float]:
         """Return (content_x, content_width, col_width, col_gap, item_gap)."""
+        if self.adaptive:
+            return self._adaptive_geometry(body_size, columns)
         align = self.styles.align
         if columns <= 1:
             content_width = min(
@@ -633,8 +777,42 @@ class _Planner:
         else:
             col_gap = 0.0
             col_width = content_width
-        item_gap = max(1.0, body_size * self.spec.item_gap)
+        item_gap = max(1.0, body_size * self.item_gap_em)
         return content_x, content_width, col_width, col_gap, item_gap
+
+    def _adaptive_geometry(
+        self, body_size: int, columns: int
+    ) -> tuple[float, float, float, float, float]:
+        """Width follows a readable line length, not the canvas width."""
+        safe_width = float(self.safe.width)
+        if columns <= 1:
+            col_gap = 0.0
+            content_width = self.spec.measure * body_size
+            col_width_target = content_width
+        else:
+            col_gap = float(round(body_size * 1.75))
+            col_width_target = self.spec.column_measure * body_size
+            content_width = col_width_target * columns + col_gap * (columns - 1)
+        if self.max_width_px is not None:
+            content_width = min(content_width, self.max_width_px)
+        content_width = max(1.0, min(safe_width, content_width))
+        if columns > 1:
+            col_width = max(1.0, (content_width - col_gap * (columns - 1)) / float(columns))
+        else:
+            col_width = content_width
+        content_x = self._place_x(content_width)
+        item_gap = max(1.0, body_size * self.item_gap_em)
+        return content_x, content_width, col_width, col_gap, item_gap
+
+    def _place_x(self, content_width: float) -> float:
+        free = max(0.0, self.safe.width - content_width)
+        x = self.safe.left + free * self.h_fraction + self.offset_x
+        return min(max(x, float(self.safe.left)), float(self.safe.right) - content_width)
+
+    def _place_y(self, total_height: float) -> float:
+        free = max(0.0, self.safe.height - total_height)
+        y = self.safe.top + free * self.v_fraction + self.offset_y
+        return min(max(y, float(self.safe.top)), max(float(self.safe.top), self.safe.bottom - total_height))
 
     # ----------------------------------------------------------------- header
     def _build_header(
@@ -665,7 +843,7 @@ class _Planner:
             else 0.0
         )
         rule_gap = body_size * self.spec.header_rule_gap if rule_kind != "none" else 0.0
-        gap = body_size * self.spec.header_gap
+        gap = body_size * self.section_gap_em
         height = (
             title.height
             + (rule_gap + thickness if rule_kind != "none" else 0.0)
@@ -691,7 +869,7 @@ class _Planner:
         max_lines_per_item: int | None,
     ) -> list[ItemLayout]:
         title_size, label_size, quote_size = sizes
-        item_gap = max(1.0, body_size * self.spec.item_gap)
+        item_gap = max(1.0, body_size * self.item_gap_em)
         count = len(subset)
         results: list[ItemLayout] = []
         for idx, item in enumerate(subset, start=1):
@@ -811,6 +989,18 @@ class _Planner:
             col_width,
             max_lines_per_item=max_lines_per_item,
         )
+        if self.adaptive and actual_columns == 1:
+            # Shrink-wrap the block to its widest line so the configured
+            # position applies to the visible text, not an invisible box.
+            natural = 0.0
+            if header_layout.title is not None:
+                natural = header_layout.title.width
+            for layout in item_layouts:
+                natural = max(natural, layout.marker.gutter + layout.text.width)
+            if 0.0 < natural < content_width:
+                content_width = float(math.ceil(natural))
+                col_width = content_width
+                content_x = self._place_x(content_width)
         horizontal_ok = True
         for layout in item_layouts:
             text_width = max(1.0, col_width - layout.marker.gutter)
@@ -860,16 +1050,20 @@ class _Planner:
         items_region_height = max(col_heights) if col_heights else 0.0
         total_height = header_layout.height + items_region_height
         fits = horizontal_ok and total_height <= self.safe.height + 0.5
-
-        if self.spec.valign == "top":
-            valign_factor = 0.0
-        elif self.spec.valign == "bottom":
-            valign_factor = 1.0
+        within_fill = True
+        if self.adaptive:
+            within_fill = total_height <= self.safe.height * self.fill_limit + 0.5
+            block_top = self._place_y(total_height)
         else:
-            valign_factor = 0.5
-        block_top = self.safe.top + (self.safe.height - total_height) * valign_factor
-        if block_top < self.safe.top:
-            block_top = float(self.safe.top)
+            if self.spec.valign == "top":
+                valign_factor = 0.0
+            elif self.spec.valign == "bottom":
+                valign_factor = 1.0
+            else:
+                valign_factor = 0.5
+            block_top = self.safe.top + (self.safe.height - total_height) * valign_factor
+            if block_top < self.safe.top:
+                block_top = float(self.safe.top)
 
         # Position header.
         positioned_header: PositionedHeader | None = None
@@ -946,10 +1140,14 @@ class _Planner:
                 text_x0 = col_x + layout.marker.gutter
                 text_area_width = max(1.0, col_width - layout.marker.gutter)
                 lines: list[PositionedLine] = []
+                gutter = layout.marker.gutter
                 for i, line in enumerate(text.lines):
                     line_top = item_y + i * text.line_height_px
                     baseline = line_top + text.baseline_offset
-                    if align == "center":
+                    if self.adaptive and align == "center":
+                        # Center the marker and text together as one unit.
+                        line_x = col_x + (col_width - gutter - line.width) / 2.0 + gutter
+                    elif align == "center":
                         line_x = text_x0 + (text_area_width - line.width) / 2.0
                     elif align == "right":
                         line_x = text_x0 + text_area_width - line.width
@@ -957,16 +1155,22 @@ class _Planner:
                         line_x = text_x0
                     lines.append(PositionedLine(line, line_x, line_top, baseline))
                 first_baseline = lines[0].baseline if lines else item_y
-                marker_x = col_x
+                # Adaptive layouts keep markers next to the first line of text.
+                marker_col_x = (
+                    lines[0].x - gutter
+                    if self.adaptive and lines and align != "left"
+                    else col_x
+                )
+                marker_x = marker_col_x
                 marker_baseline = first_baseline
-                marker_center_x = col_x
+                marker_center_x = marker_col_x
                 marker_center_y = first_baseline - text.size * 0.33
                 if layout.marker.kind == "shape":
-                    marker_center_x = col_x + layout.marker.size / 2.0
+                    marker_center_x = marker_col_x + layout.marker.size / 2.0
                 elif layout.marker.kind in ("index", "bracket"):
-                    marker_x = col_x
+                    marker_x = marker_col_x
                 elif layout.marker.kind == "badge":
-                    marker_center_x = col_x + layout.marker.diameter / 2.0
+                    marker_center_x = marker_col_x + layout.marker.diameter / 2.0
                     marker_center_y = first_baseline - text.size * 0.33
                 gap_after = item_gap if g_idx < len(group) - 1 else 0.0
                 item_box = (
@@ -1030,6 +1234,7 @@ class _Planner:
             truncated=truncated,
             fits=fits,
             horizontal_ok=horizontal_ok,
+            within_fill=within_fill,
         )
 
     # --------------------------------------------------------------- fitting
@@ -1042,12 +1247,14 @@ class _Planner:
         if not low_plan.fits:
             return None
         best = low_plan
+        if not low_plan.within_fill:
+            return best
         low = self.min_body + 1
         high = self.max_body
         while low <= high:
             mid = (low + high) // 2
             plan = self._build_plan_at(mid, columns)
-            if plan.fits:
+            if plan.fits and plan.within_fill:
                 best = plan
                 low = mid + 1
             else:
@@ -1179,7 +1386,10 @@ class _Planner:
             if plan is not None:
                 fitting.append(plan)
         if fitting:
-            fitting.sort(key=lambda p: (-p.body_size, -p.columns_count))
+            if self.adaptive:
+                fitting.sort(key=lambda p: (-p.body_size, p.columns_count))
+            else:
+                fitting.sort(key=lambda p: (-p.body_size, -p.columns_count))
             return fitting[0]
 
         truncated_plans = [self._truncated_plan(columns) for columns in candidates]
@@ -1227,7 +1437,15 @@ def _apply_base_treatment(
     typo_align: str,
     tone: str,
     strength: float,
+    *,
+    block: tuple[float, float, float, float] | None = None,
 ) -> Image.Image:
+    """Apply the preset's background treatment.
+
+    ``block`` is the text block rectangle. When given (adaptive layouts),
+    decorative elements are placed relative to the text instead of at fixed
+    canvas positions, so they follow the configured position.
+    """
     width, height = canvas.size
     scrim_color, _scrim_gray = _scrim_colors(tone)
     style = spec.scrim_style
@@ -1322,6 +1540,10 @@ def _apply_base_treatment(
         radius = int(round(300 * scale))
         cx = int(round(width * 0.84))
         cy = int(round(height * 0.36))
+        if block is not None:
+            block_center = (block[0] + block[2]) / 2.0
+            if block_center > width * 0.55:
+                cx = int(round(width * 0.16))
         draw.ellipse(
             [cx - radius, cy - radius, cx + radius, cy + radius],
             fill=with_alpha(accent, 0.16),
@@ -1343,6 +1565,24 @@ def _apply_base_treatment(
         pane_h = int(round(height * 0.72))
         pane_x = int(round(-width * 0.14))
         pane_y = int(round(height * 0.18))
+        if block is not None:
+            # A pane that hugs the text block and bleeds off the side the
+            # text is aligned to.
+            pad_x = 64 * scale
+            pad_y = 56 * scale
+            left, top, right, bottom = block
+            pane_y = int(round(top - pad_y))
+            pane_h = int(round(bottom - top + 2 * pad_y))
+            bleed = int(round(48 * scale)) + 1
+            if typo_align == "right":
+                pane_x = int(round(left - pad_x))
+                pane_w = width + bleed - pane_x
+            elif typo_align == "center":
+                pane_x = int(round(left - pad_x))
+                pane_w = int(round(right - left + 2 * pad_x))
+            else:
+                pane_x = -bleed
+                pane_w = int(round(right + pad_x)) - pane_x
         draw.rounded_rectangle(
             [pane_x, pane_y, pane_x + pane_w, pane_y + pane_h],
             radius=int(round(48 * scale)),
@@ -1488,7 +1728,10 @@ def _prepare_background(
         contrast.scrim if contrast.scrim is not None else spec.scrim_strength
     )
     canvas = base_rgb.convert("RGBA")
-    canvas = _apply_base_treatment(canvas, spec, palette, align, tone, strength)
+    block = plan.block_rect if prefs.design_version >= 2 else None
+    canvas = _apply_base_treatment(
+        canvas, spec, palette, align, tone, strength, block=block
+    )
 
     target_ratio = contrast.min_ratio if contrast.enabled else 1.0
     veil_gray = _scrim_colors(tone)[1]
@@ -1855,7 +2098,28 @@ _LAYOUT_COMPARE_KEYS = (
     "font_sizes",
     "typography",
     "fonts_used",
+    "placement",
 )
+
+
+def _placement_metadata(planner: _Planner) -> dict[str, Any]:
+    prefs = planner.prefs
+    position = prefs.position
+    return {
+        "design_version": prefs.design_version,
+        "horizontal": position.horizontal or planner.spec.align,
+        "vertical": position.vertical or planner.spec.valign,
+        "offset_px": [round(planner.offset_x, 2), round(planner.offset_y, 2)],
+        "alignment": planner.styles.align,
+        "max_width_px": (
+            round(planner.max_width_px, 2) if planner.max_width_px is not None else None
+        ),
+        "columns_setting": prefs.columns,
+        "item_spacing_em": planner.item_gap_em,
+        "section_spacing_em": planner.section_gap_em,
+        "focus_band_px": round(planner.focus_band, 2),
+        "type_scale": round(planner.type_scale, 4),
+    }
 
 
 def _replay_plan(planner: _Planner, reference: Mapping[str, Any]) -> LayoutPlan | None:
@@ -1976,9 +2240,7 @@ class CompositionEngine:
                     "items_total": 0,
                     "items_rendered": 0,
                     "truncated": False,
-                    "safe_area": resolve_safe_area(
-                        preferences.safe_area, width, height
-                    ).to_dict(),
+                    "safe_area": planner.safe.to_dict(),
                 },
             )
 
@@ -2251,6 +2513,7 @@ class CompositionEngine:
                     if path
                 }
             ),
+            **({"placement": _placement_metadata(planner)} if planner.adaptive else {}),
             "fallback_used": fallback_used,
             "text_color": list(text_rgb),
             "accent_color": list(accent),

@@ -21,6 +21,15 @@ class AIImageProvider(ImageProvider):
         # 2. Determine backend
         ai_config = self.config.get("ai", {}) if "ai" in self.config else self.config
         backend = ai_config.get("backend", "openai")
+
+        from src.ai_setup import missing_key_reason
+
+        reason = missing_key_reason(ai_config)
+        if reason:
+            print(f"ℹ️ AI images skipped: {reason}. Using the local 'mesh' generator.")
+            return get_provider('image', 'mesh', self.config).generate(
+                seed, env, theme_hints, width, height
+            )
         
         # Check cache first
         from src.config import XDG_CACHE_HOME

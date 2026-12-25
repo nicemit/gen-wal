@@ -29,8 +29,8 @@ FALLBACK_DEFAULTS = {
     "seed": "auto",
     "resolution": {"width": 1920, "height": 1080},
     "palette_provider": "system_theme",
-    "image_provider": "ai",
-    "quote_provider": "ai",
+    "image_provider": "mesh",
+    "quote_provider": "csv",
     "ai": {"backend": "openrouter"},
 }
 
@@ -94,6 +94,13 @@ def update_config(key, value):
     mutate_config(_set)
     return True
 
+def _validate_composition(config):
+    """Reject invalid composition values before they are written."""
+    from src.composition.preferences import CompositionPreferences
+
+    CompositionPreferences.from_config(config)
+
+
 def update_config_path(key_path, value):
     """Set a dot-notation key atomically."""
     keys = key_path.split('.')
@@ -104,6 +111,8 @@ def update_config_path(key_path, value):
                 curr[key] = {}
             curr = curr[key]
         curr[keys[-1]] = value
+        if keys[0] in ("composition", "content", "layout", "theme"):
+            _validate_composition(config)
     mutate_config(_set)
     return True
 
@@ -115,5 +124,11 @@ def merge_config(new_data):
             else:
                 d[k] = v
         return d
-    mutate_config(lambda config: _merge(config, new_data))
+
+    def _apply(config):
+        _merge(config, new_data)
+        if any(key in new_data for key in ("composition", "content", "layout", "theme")):
+            _validate_composition(config)
+
+    mutate_config(_apply)
     return True

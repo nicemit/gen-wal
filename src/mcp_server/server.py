@@ -42,6 +42,21 @@ MAX_DISPLAY_LENGTH = 128
 MAX_ID_LENGTH = 128
 MAX_PAYLOAD_BYTES = 128 * 1024
 MAX_PREFERENCES_BYTES = 64 * 1024
+
+PREFERENCE_OVERRIDES_DESCRIPTION = (
+    "Optional composition overrides for this request only (saved preferences "
+    "are not changed): preset, show_title, include_done, max_items, "
+    "typography {heading_size, item_size, secondary_size, family, weight, "
+    "line_height, letter_spacing, alignment}, position {horizontal, vertical, "
+    "offset_x, offset_y}, spacing {margin_x, margin_y, item, section}, "
+    "max_width, columns, safe_area, contrast, design_version. Nested objects "
+    "are merged with the saved preferences. See get_wallpaper_preferences "
+    "with include_options=true for valid values."
+)
+LENGTH_DESCRIPTION = (
+    "number = reference px on a 1080p canvas (adapted to the display), "
+    "'<n>px' = exact pixels, '<n>%' = percent of the canvas"
+)
 MAX_CONTENT_LIMIT = 1000
 
 _ITEM_DICT_FIELDS = {"id", "type", "text", "content", "done"}
@@ -632,13 +647,7 @@ def create_server(
         ] = None,
         preferences: Annotated[
             dict[str, Any] | None,
-            Field(
-                description=(
-                    "Optional composition preference overrides: preset, "
-                    "show_title, include_done, max_items, typography, safe_area, "
-                    "contrast, layout, theme"
-                )
-            ),
+            Field(description=PREFERENCE_OVERRIDES_DESCRIPTION),
         ] = None,
         background: Annotated[
             dict[str, Any] | None,
@@ -725,7 +734,7 @@ def create_server(
         ] = None,
         preferences: Annotated[
             dict[str, Any] | None,
-            Field(description="Optional composition preference overrides"),
+            Field(description=PREFERENCE_OVERRIDES_DESCRIPTION),
         ] = None,
         background: Annotated[
             dict[str, Any] | None,
@@ -967,12 +976,23 @@ def create_server(
 
     @server.tool(structured_output=True)
     @guarded
-    def get_wallpaper_preferences() -> dict:
+    def get_wallpaper_preferences(
+        include_options: Annotated[
+            bool,
+            Field(
+                description=(
+                    "Also return composition_options: every composition field "
+                    "with its valid values, units and per-preset defaults"
+                )
+            ),
+        ] = False,
+    ) -> dict:
         """Get composition, resolution, background and automation preferences.
 
-        Never returns provider API keys or other secrets.
+        Null composition values mean "use the preset default". Never returns
+        provider API keys or other secrets.
         """
-        prefs = service.get_wallpaper_preferences()
+        prefs = service.get_wallpaper_preferences(include_options=bool(include_options))
         payload = {"ok": True}
         payload.update(prefs)
         return payload
@@ -984,14 +1004,48 @@ def create_server(
             dict[str, Any] | None,
             Field(
                 description=(
-                    "Whitelisted preference fields: preset, show_title, "
-                    "include_done, max_items, typography, safe_area, contrast, "
-                    "layout, theme, resolution, background"
+                    "Preference fields as one object: any composition field "
+                    "(preset, show_title, include_done, max_items, typography, "
+                    "position, spacing, max_width, columns, safe_area, contrast, "
+                    "design_version, layout, theme) plus resolution and "
+                    "background. Nested objects merge with saved values; a "
+                    "nested object set to null resets it."
                 )
             ),
         ] = None,
         preset: Annotated[
             str | None, Field(description="Composition preset name")
+        ] = None,
+        position: Annotated[
+            dict[str, Any] | None,
+            Field(
+                description=(
+                    "Text block position: horizontal (left|center|right|'<n>%'), "
+                    "vertical (top|center|bottom|'<n>%'), offset_x, offset_y "
+                    f"({LENGTH_DESCRIPTION}; positive moves right/down)"
+                )
+            ),
+        ] = None,
+        spacing: Annotated[
+            dict[str, Any] | None,
+            Field(
+                description=(
+                    f"margin_x, margin_y ({LENGTH_DESCRIPTION}); item (0-4) and "
+                    "section (0-6) spacing in em of the item font size"
+                )
+            ),
+        ] = None,
+        max_width: Annotated[
+            float | str | None,
+            Field(description=f"Maximum text block width ({LENGTH_DESCRIPTION})"),
+        ] = None,
+        columns: Annotated[
+            int | str | None,
+            Field(description="'auto', 1, 2 or 3"),
+        ] = None,
+        design_version: Annotated[
+            int | None,
+            Field(description="2 = adaptive layout (default); 1 = original layout"),
         ] = None,
         show_title: Annotated[
             bool | None, Field(description="Render the content title")
@@ -1004,11 +1058,23 @@ def create_server(
         ] = None,
         typography: Annotated[
             dict[str, Any] | None,
-            Field(description="Typography preference overrides"),
+            Field(
+                description=(
+                    "heading_size, item_size, secondary_size (number = px at "
+                    "1080p, adapted; '<n>px' exact), family, display_family, "
+                    "body_family, weight, line_height (0.7-4), letter_spacing "
+                    "(0-1 em), alignment (left|center|right), wrap"
+                )
+            ),
         ] = None,
         safe_area: Annotated[
             dict[str, Any] | None,
-            Field(description="Safe area / margins overrides"),
+            Field(
+                description=(
+                    "Reserved desktop zones, e.g. {dock:{side:'bottom',size:80}, "
+                    "panel:{side:'top',size:48}}"
+                )
+            ),
         ] = None,
         contrast: Annotated[
             dict[str, Any] | None,
@@ -1029,7 +1095,12 @@ def create_server(
             Field(description="Default background preference object"),
         ] = None,
     ) -> dict:
-        """Validate and persist whitelisted wallpaper/composition preferences."""
+        """Validate and persist wallpaper/composition preferences.
+
+        Uses the same validation as `genwal composition set` and the config
+        file. Wallpapers already in the catalog keep their own saved
+        composition when refreshed.
+        """
         merged: dict[str, Any] = {}
         if updates is not None:
             checked = _check_mapping(updates, "updates")
@@ -1048,6 +1119,11 @@ def create_server(
             ("include_done", include_done),
             ("max_items", max_items),
             ("typography", typography),
+            ("position", position),
+            ("spacing", spacing),
+            ("max_width", max_width),
+            ("columns", columns),
+            ("design_version", design_version),
             ("safe_area", safe_area),
             ("contrast", contrast),
             ("layout", layout),
@@ -1071,6 +1147,33 @@ def create_server(
         if "background" in merged:
             merged["background"] = _check_background(merged["background"])
         result = service.set_wallpaper_preferences(merged)
+        payload = {"ok": True}
+        payload.update(result)
+        return payload
+
+    @server.tool(structured_output=True)
+    @guarded
+    def reset_wallpaper_preferences(
+        fields: Annotated[
+            list[str] | None,
+            Field(
+                description=(
+                    "Composition fields or dotted paths to reset to preset "
+                    "defaults, e.g. ['position', 'typography.item_size']. "
+                    "Omit to reset every composition field."
+                )
+            ),
+        ] = None,
+    ) -> dict:
+        """Reset saved composition preferences to their preset defaults."""
+        if fields is not None:
+            if not isinstance(fields, list) or len(fields) > 50:
+                raise McpInputError("invalid_input", "fields must be a list of at most 50 names")
+            fields = [
+                _clean_text(name, "fields", max_length=80, required=True).strip()
+                for name in fields
+            ]
+        result = service.reset_wallpaper_preferences(fields)
         payload = {"ok": True}
         payload.update(result)
         return payload
@@ -1128,7 +1231,7 @@ def create_server(
         ] = None,
         preferences: Annotated[
             dict[str, Any] | None,
-            Field(description="Optional composition preference overrides"),
+            Field(description=PREFERENCE_OVERRIDES_DESCRIPTION),
         ] = None,
         width: Annotated[
             int | None, Field(description="Explicit canvas width")

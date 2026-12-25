@@ -14,6 +14,10 @@
         "include_done": false,
         "max_items": null,
         "typography": {},
+        "position": {},
+        "spacing": {},
+        "max_width": null,
+        "columns": "auto",
         "safe_area": {},
         "contrast": {
             "enabled": true,
@@ -22,10 +26,10 @@
             "shadow": true
         }
     },
-    "__composition_note__": "Presets: minimal, editorial, artistic, futuristic (cyberpunk), photography. Visual preferences live under composition, separate from content.json.",
+    "__composition_note__": "Presets: minimal, editorial, artistic, futuristic (cyberpunk), photography. Visual preferences live under composition, separate from content.json. Empty values use the preset defaults; see 'genwal composition options' for position, typography, spacing and layout values.",
     "__layout_options__": "minimal, centered",
-    "quote_provider": "ai",
-    "__quote_provider_options__": "csv, ai",
+    "quote_provider": "csv",
+    "__quote_provider_options__": "csv, ai (needs an API key; run 'genwal ai enable')",
     "content": {
         "sources": [
             {
@@ -35,15 +39,14 @@
         ]
     },
     "__content_note__": "New installs use local goals in ~/.local/share/genwal/content.json. Existing configs without content.sources keep using quote_provider.",
-    "image_provider": "ai",
-    "__image_provider_options__": "mesh, gradient, noise, flow, voronoi, aurora, waves, ribbons, reaction, ai",
+    "image_provider": "mesh",
+    "__image_provider_options__": "mesh, gradient, noise, flow, voronoi, aurora, waves, ribbons, reaction, ai (needs an API key)",
     "palette_provider": "system_theme",
     "__palette_provider_options__": "system_theme, theme_palette, random",
     "ai": {
         "backend": "openrouter",
         "__backend_options__": "openrouter, openai, openai_compatible, gemini, anthropic, ollama",
-        "api_key": "YOUR_OPENROUTER_API_KEY",
-        "__api_key_note__": "Or set OPENROUTER_API_KEY in the environment",
+        "__api_key_note__": "AI is optional. Enable it with 'genwal ai enable --key sk-or-...' or set OPENROUTER_API_KEY in the environment",
         "model": "google/gemma-4-31b-it:free",
         "image_model": "bytedance-seed/seedream-5-0-flash"
     },

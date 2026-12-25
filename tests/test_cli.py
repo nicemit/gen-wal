@@ -44,7 +44,7 @@ class TestCliCharacterization(unittest.TestCase):
         result = self._run("config", "get")
         cfg = json.loads(result.stdout)
         self.assertEqual(cfg["theme"], "minimal")
-        self.assertEqual(cfg["image_provider"], "ai")
+        self.assertEqual(cfg["image_provider"], "mesh")
 
         self.assertEqual(self._run("config", "get", "theme").stdout.strip(), "minimal")
 

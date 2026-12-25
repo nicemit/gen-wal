@@ -6,12 +6,22 @@ Gen-Wal install and CLI continue to work without it.
 """
 from __future__ import annotations
 
+import os
+import shlex
 import sys
 
+_REQUIREMENTS = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "requirements-mcp.txt",
+)
+
 MCP_INSTALL_HINT = (
-    "Gen-Wal MCP support requires the optional 'mcp' package (mcp>=2,<3). "
-    "Install it with: pip install 'mcp>=2,<3' "
-    "(or pip install -r requirements-mcp.txt)."
+    "Gen-Wal MCP support is not installed (it is optional and needs the "
+    "'mcp' package, mcp>=2,<3).\n"
+    "Install it into Gen-Wal's environment with:\n"
+    f"  {shlex.quote(sys.executable)} -m pip install -r {shlex.quote(_REQUIREMENTS)}\n"
+    "or re-run the installer with MCP enabled:\n"
+    "  curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp"
 )
 
 

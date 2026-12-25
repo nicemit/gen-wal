@@ -19,8 +19,8 @@ class TestConfigCharacterization(unittest.TestCase):
                     "seed": "auto",
                     "resolution": {"width": 1920, "height": 1080},
                     "palette_provider": "system_theme",
-                    "image_provider": "ai",
-                    "quote_provider": "ai",
+                    "image_provider": "mesh",
+                    "quote_provider": "csv",
                     "ai": {"backend": "openrouter"},
                 },
             )
@@ -57,7 +57,7 @@ class TestConfigCharacterization(unittest.TestCase):
             self.assertTrue(config.update_config("theme", "terminal"))
             cfg = config.load_config()
             self.assertEqual(cfg["theme"], "terminal")
-            self.assertEqual(cfg["image_provider"], "ai")
+            self.assertEqual(cfg["image_provider"], "mesh")
             self.assertEqual(cfg["ai"], {"backend": "openrouter"})
 
 

@@ -4,7 +4,7 @@ Gen-Wal can expose its wallpaper and content services to AI agents through the
 official Python MCP SDK (`mcp>=2,<3`). The server is a thin, local stdio
 process: it validates transport-level input limits, delegates to
 `WallpaperService` and `ContentService`, and returns structured JSON results.
-It provides **19 tools** (12 wallpaper tools and 7 content tools) and **2
+It provides **20 tools** (13 wallpaper tools and 7 content tools) and **2
 resource templates**.
 
 The MCP server and the CLI share the same catalog and services. A wallpaper
@@ -16,11 +16,17 @@ tests work without the `mcp` package.
 
 ## Install
 
-The one-line installer puts Gen-Wal in `~/.gen-wal` with its own virtual
-environment. Install the SDK into that environment:
+The installer asks `Install MCP support for AI agents? (OpenCode, Claude Code,
+etc.) [y/N]`. Answering `y` (or passing `--mcp`, or setting `GENWAL_MCP=1` for
+non-interactive installs) installs `requirements-mcp.txt` into
+`~/.gen-wal/venv`, verifies the SDK imports, and prints the OpenCode and Claude
+Code setup shown below. Declining installs no MCP dependencies. To add MCP
+support later:
 
 ```bash
-~/.gen-wal/venv/bin/pip install -r ~/.gen-wal/requirements-mcp.txt
+curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
+# or, without re-running the installer:
+~/.gen-wal/venv/bin/python -m pip install -r ~/.gen-wal/requirements-mcp.txt
 ```
 
 From a source checkout with an activated virtual environment:
@@ -37,8 +43,8 @@ genwal mcp
 
 `genwal mcp` uses the MCP SDK's stdio transport only. It exposes no HTTP,
 WebSocket, or network listener, and writes server diagnostics to stderr. If
-the optional package is missing, `genwal mcp` exits with code `1` and prints an
-install hint.
+the optional package is missing, `genwal mcp` exits with code `1` and prints the
+exact command to install it into Gen-Wal's environment.
 
 ### OpenCode
 
@@ -60,6 +66,15 @@ The `genwal` command installed to `~/.local/bin` already runs Gen-Wal with
 `~/.gen-wal/venv`. If your MCP client does not inherit a `PATH` that includes
 `~/.local/bin`, use the absolute path (for example
 `["/home/you/.local/bin/genwal", "mcp"]`).
+
+### Claude Code
+
+```bash
+claude mcp add gen-wal -- genwal mcp
+```
+
+Use the absolute path (`~/.local/bin/genwal`) if `~/.local/bin` is not on the
+`PATH` Claude Code sees.
 
 ### Other MCP clients
 
@@ -112,8 +127,9 @@ example:
 | `set_wallpaper` | Apply an existing catalog wallpaper by ID. Does not regenerate and preserves the original desktop configuration for restore. |
 | `unset_wallpaper` | Restore the original desktop wallpaper configuration. Returns a safe no-op result when no Gen-Wal state exists or the desktop changed externally. |
 | `get_display_info` | List connected displays, resolutions, primary/selected display, and backend capabilities. Selecting a display the backend cannot address returns `unsupported_capability`. |
-| `get_wallpaper_preferences` | Read composition, resolution, background, automation (including mode), and preset preferences. Never returns AI/provider API keys or other secrets. |
-| `set_wallpaper_preferences` | Validate and persist whitelisted preference updates. Secrets, content source configuration, and other config fields cannot be written through this tool. |
+| `get_wallpaper_preferences` | Read composition (position, typography, spacing, max width, columns, safe area, contrast, design version), resolution, background, automation (including mode), and preset preferences. `include_options: true` adds `composition_options`: every field with its valid values, units and per-preset defaults. Never returns AI/provider API keys or other secrets. |
+| `set_wallpaper_preferences` | Validate and persist preference updates: `position`, `typography`, `spacing`, `max_width`, `columns`, `design_version`, `preset`, `show_title`, `include_done`, `max_items`, `safe_area`, `contrast`, `resolution`, `background` (as named arguments or one `updates` object). Nested objects merge with saved values. Uses the same validation as the CLI and config file. Secrets, content source configuration, and other config fields cannot be written. |
+| `reset_wallpaper_preferences` | Reset composition fields (`fields: ["position", "typography.item_size"]`) or every composition field to preset defaults. |
 | `list_presets` | List available composition presets and their visual settings. |
 | `get_current_background` | Read-only inspection of the active background, original source, effective source, ownership, capabilities, and desktop snapshot. Unsupported dynamic wallpaper plugins, remote sources, and missing backend capabilities return a structured error and are never modified. |
 | `compose_current_wallpaper` | Compose content over the current original background, save a new catalog wallpaper ID, and do not apply it. |
@@ -149,11 +165,12 @@ new previews) accept:
   "preset": "editorial",
   "preferences": {
     "show_title": true,
-    "include_done": false,
     "max_items": 6,
-    "typography": {},
-    "safe_area": {},
-    "contrast": {}
+    "position": {"horizontal": "right", "vertical": "bottom", "offset_y": -40},
+    "typography": {"heading_size": 44, "item_size": 26},
+    "spacing": {"margin_x": "6%", "item": 1.0},
+    "max_width": "40%",
+    "columns": "auto"
   },
   "background": {"kind": "generated"},
   "resolution": {"width": 2560, "height": 1440},
@@ -167,9 +184,17 @@ new previews) accept:
   `height`. Do not combine `resolution` with `width`/`height`.
 - `display`: a display ID, name, or index selector; its native resolution is
   used when no explicit resolution is given.
-- `preferences` override composition fields for that request only:
-  `preset`, `show_title`, `include_done`, `max_items`, `typography`,
-  `safe_area`, `contrast`, `layout`, `theme`.
+- `preferences` override composition fields for that request only and never
+  change saved preferences: `preset`, `show_title`, `include_done`,
+  `max_items`, `typography`, `position`, `spacing`, `max_width`, `columns`,
+  `safe_area`, `contrast`, `design_version`, `layout`, `theme`. Nested objects
+  are merged over the saved preferences, and values are validated exactly like
+  `set_wallpaper_preferences`. Lengths are numbers (reference pixels at 1080p,
+  adapted to the display), `"Npx"` (exact) or `"N%"` (of the canvas); see
+  [COMPOSITION.md](COMPOSITION.md#position-sizes-margins-and-spacing).
+- The full composition used for a wallpaper is stored in its content plan, so
+  `refresh_wallpaper` re-renders with the same layout even after preferences
+  change.
 
 Background request kinds:
 

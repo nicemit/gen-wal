@@ -60,6 +60,17 @@ class PresetSpec:
     scrim_strength: float
     shadow_default: bool
     accent_style: str
+    # Adaptive layout system (design_version 2). Sizes are reference pixels on
+    # a 1080p canvas; measures are line lengths in item-size ems.
+    item_size: float = 30.0
+    heading_size: float = 15.0
+    secondary_size: float = 14.0
+    measure: float = 26.0
+    column_measure: float = 19.0
+    margin_x: float = 0.07
+    margin_y: float = 0.085
+    item_spacing: float = 0.9
+    section_spacing: float = 1.1
 
 
 PRESETS: dict[str, PresetSpec] = {
@@ -111,6 +122,13 @@ PRESETS: dict[str, PresetSpec] = {
         scrim_strength=0.32,
         shadow_default=False,
         accent_style="palette",
+        item_size=30.0,
+        heading_size=15.0,
+        secondary_size=14.0,
+        measure=26.0,
+        column_measure=19.0,
+        item_spacing=0.95,
+        section_spacing=1.2,
     ),
     "editorial": PresetSpec(
         name="editorial",
@@ -160,6 +178,13 @@ PRESETS: dict[str, PresetSpec] = {
         scrim_strength=0.78,
         shadow_default=False,
         accent_style="warm",
+        item_size=29.0,
+        heading_size=50.0,
+        secondary_size=16.0,
+        measure=27.0,
+        column_measure=19.0,
+        item_spacing=0.8,
+        section_spacing=0.9,
     ),
     "artistic": PresetSpec(
         name="artistic",
@@ -209,6 +234,13 @@ PRESETS: dict[str, PresetSpec] = {
         scrim_strength=0.58,
         shadow_default=False,
         accent_style="vibrant",
+        item_size=29.0,
+        heading_size=42.0,
+        secondary_size=15.0,
+        measure=25.0,
+        column_measure=18.0,
+        item_spacing=0.9,
+        section_spacing=1.0,
     ),
     "futuristic": PresetSpec(
         name="futuristic",
@@ -258,6 +290,13 @@ PRESETS: dict[str, PresetSpec] = {
         scrim_strength=0.64,
         shadow_default=False,
         accent_style="neon",
+        item_size=27.0,
+        heading_size=16.0,
+        secondary_size=15.0,
+        measure=30.0,
+        column_measure=21.0,
+        item_spacing=0.85,
+        section_spacing=1.1,
     ),
     "photography": PresetSpec(
         name="photography",
@@ -307,6 +346,13 @@ PRESETS: dict[str, PresetSpec] = {
         scrim_strength=0.8,
         shadow_default=True,
         accent_style="warm",
+        item_size=29.0,
+        heading_size=15.0,
+        secondary_size=13.0,
+        measure=30.0,
+        column_measure=20.0,
+        item_spacing=0.85,
+        section_spacing=1.0,
     ),
 }
 

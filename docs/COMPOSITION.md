@@ -72,16 +72,33 @@ More layouts:
 ## Adaptive layout
 
 The planner computes a layout from the display size, safe area, item count,
-text length, and typography preferences:
+text length, and your preferences:
 
-- All design sizes are relative to a 1080p short edge and scale with the
-  resolution, so 4K wallpapers remain proportional and ultrawide displays use
-  additional horizontal space.
-- One, two, or three columns are considered (three on wide/ultrawide displays
-  when needed). Columns are only used when they materially improve readability.
+- **Adaptive, not linear, type sizes.** Each preset defines preferred sizes for
+  the heading, items and secondary text (item numbers and labels) on a 1080p
+  display. On other displays sizes grow more slowly than the screen
+  (`(short edge / 1080) ^ 0.85`), so 1440p and 4K text stays comfortable
+  instead of becoming poster-sized. A few items get slightly larger text, many
+  items or long items slightly smaller text, and secondary text never drops
+  below a readable floor.
+- **Preferred sizes are maximums.** Text is only made smaller than the
+  preferred size when the content would not otherwise fit. The block never
+  fills more than about 86% of the safe height.
+- **Readable line length.** The text block is as wide as its content, up to a
+  comfortable measure of roughly 25–30 item-font em (narrower per column), and
+  never wider than `max_width` or the safe area.
+- **Ultrawide focus area.** On displays wider than 2:1 (for example 3440×1440
+  or 5120×1440), margins start from a centred 2:1 focus area, so text sits
+  where you naturally look and is not stretched to the edges of the panel. Short
+  wide displays such as 2048×829 get moderate sizes from their short edge.
+- **Columns.** With `columns: "auto"` a second column is considered from six
+  items and a third from twelve, and only when the width allows it. Set
+  `columns` to `1`, `2` or `3` to force a layout.
 - Font size is chosen by fitting the actual wrapped text, not estimated
-  character counts. The planner searches for the largest readable size that
-  fits the safe area, keeping a readable minimum size for normal content.
+  character counts.
+- Wallpapers created before this layout system (`design_version` 1) keep the
+  original layout when refreshed, so old catalog entries look exactly as they
+  did. New compositions use `design_version` 2.
 - Text wraps by measured glyph width, supports explicit newlines, breaks
   unbroken strings, and supports `normal` or `balanced` wrapping (balanced
   wrapping evens out line lengths for titles and short phrases).
@@ -94,6 +111,120 @@ text length, and typography preferences:
   title.
 - Each item carries type-aware markers and optional rules (squares, circles,
   diamonds, numbered indices, badges, etc.) defined by the preset.
+
+## Position, sizes, margins and spacing
+
+All of these are optional; a missing or `null` value uses the preset default.
+
+```json
+{
+  "composition": {
+    "preset": "minimal",
+    "position": {
+      "horizontal": "right",
+      "vertical": "bottom",
+      "offset_x": 0,
+      "offset_y": -40
+    },
+    "typography": {
+      "heading_size": 44,
+      "item_size": 26,
+      "secondary_size": 14,
+      "alignment": "right"
+    },
+    "spacing": {
+      "margin_x": "6%",
+      "margin_y": 80,
+      "item": 1.0,
+      "section": 1.4
+    },
+    "max_width": "40%",
+    "columns": "auto"
+  }
+}
+```
+
+| Field | Values | Default |
+| :--- | :--- | :--- |
+| `position.horizontal` | `left`, `center`, `right`, or a custom anchor `"0%"`–`"100%"` | preset |
+| `position.vertical` | `top`, `center` (optical centre, slightly above middle), `bottom`, or `"0%"`–`"100%"` | preset |
+| `position.offset_x`, `offset_y` | length; positive moves right/down. The block always stays inside the safe area | `0` |
+| `typography.heading_size`, `item_size`, `secondary_size` | font size | preset |
+| `typography.alignment` | `left`, `center`, `right`. If no horizontal position is set, alignment also places the block | preset |
+| `spacing.margin_x`, `margin_y` | length, measured from the canvas edge (desktop chrome zones are added on top) | preset |
+| `spacing.item` | space between items, `0`–`4` em of the item size | preset |
+| `spacing.section` | space between heading and items, `0`–`6` em | preset |
+| `max_width` | length; caps the block width | preset measure |
+| `columns` | `auto`, `1`, `2`, `3` | `auto` |
+| `design_version` | `2` (adaptive layout) or `1` (original layout) | `2` |
+
+Units:
+
+- **length**: a number is reference pixels on a 1080p display and is adapted
+  to the actual display (`40` is 40 px at 1080p, about 53 px at 1440p);
+  `"40px"` is exactly 40 device pixels; `"5%"` is a percentage of the canvas
+  width (horizontal values) or height (vertical values).
+- **font size**: a number (reference pixels at 1080p, adapted) or `"Npx"`
+  (exact), between 4 and 600 pixels.
+
+Preset defaults (1080p reference):
+
+| Preset | Position | Heading | Items | Secondary | Item spacing |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| minimal | left, centre | 15 (uppercase label) | 30 | 14 | 0.95 em |
+| editorial | left, centre | 50 | 29 | 16 | 0.8 em |
+| artistic | left, centre | 42 | 29 | 15 | 0.9 em |
+| futuristic | left, centre | 16 (HUD label) | 27 | 15 | 0.85 em |
+| photography | centre, bottom | 15 | 29 | 13 | 0.85 em |
+
+`genwal composition options` prints the full list with every preset's
+defaults, and MCP clients get the same data from
+`get_wallpaper_preferences` with `include_options: true`.
+
+### Changing composition
+
+The CLI, the config file and the MCP server share one validation and storage
+path (`WallpaperService.set_wallpaper_preferences`):
+
+```bash
+genwal composition show [--json]
+genwal composition set position.horizontal right
+genwal composition set position '{"vertical": "top", "offset_y": 24}'
+genwal composition set typography.item_size 26px
+genwal composition set max_width 900px
+genwal composition reset typography.item_size position   # back to preset defaults
+genwal composition reset                                 # reset every composition field
+genwal config set composition.spacing.margin_x 8%        # same validation
+```
+
+Values are parsed as JSON when possible (`26`, `true`, `null`, `{...}`) and as
+text otherwise (`right`, `5%`, `900px`). Invalid values are rejected with the
+list of valid values and nothing is saved. Setting a nested field changes only
+that field; setting a whole object to `null` resets it.
+
+To try a layout without saving it, pass the same fields as `preferences` to the
+MCP `create_wallpaper`, `preview_wallpaper` or `compose_current_wallpaper`
+tools. They are merged over the saved preferences for that request only.
+
+### Refresh keeps the saved composition
+
+Each catalog wallpaper stores its full composition (including position,
+spacing, sizes and `design_version`) in its versioned content plan.
+`genwal refresh` and auto-compose `background_only` mode re-render with that
+saved composition, not your current preferences, so changing preferences later
+never changes how existing wallpapers refresh.
+
+### Preview script
+
+`scripts/composition_previews.py` renders every preset at 1920×1080, 2560×1440,
+3440×1440 and 2048×829 with a contact sheet, which is useful when tuning
+values:
+
+```bash
+python3 scripts/composition_previews.py --out /tmp/previews
+python3 scripts/composition_previews.py --preset editorial --size 3440x1440 \
+    --set position.horizontal='"right"' --set typography.item_size=26
+```
 
 ## Typography
 
@@ -150,9 +281,9 @@ relative design values and remain resolution-independent.
 
 ## Safe areas
 
-By default, content keeps a `5.5%` margin from the short edge of the display
-(at least 12 px) and stays clear of desktop chrome. Configure extra insets or
-zones under `composition.safe_area`:
+By default, content keeps the preset margins (`spacing.margin_x`/`margin_y`;
+the original layout used a `5.5%` short-edge margin) and stays clear of desktop
+chrome. Configure extra insets or zones under `composition.safe_area`:
 
 ```json
 {
@@ -227,6 +358,9 @@ JSON-serializable and includes:
 - `typography`, `contrast` (`enabled`, `min_ratio`, `ratio`, `tone`,
   `veil_opacity`), `text_color`, `accent_color`
 - `block_rect` and `alignment`
+- `placement` (adaptive layout only): resolved horizontal/vertical position,
+  offsets in pixels, alignment, `max_width_px`, columns setting, item and
+  section spacing, ultrawide `focus_band_px` and `type_scale`
 
 `GenerationResult` exposes the preset as `result.preset` and the metadata as
 `result.composition`; `result.quote` and `result.layout` remain populated for
@@ -253,6 +387,12 @@ palette, preferences, and resolution produce byte-identical output and
 identical metadata. Rendering tests do not require an AI provider.
 
 ## Tests
+
+`tests/test_composition_controls.py` covers position, size, spacing, column
+and `max_width` controls, ultrawide and short-wide behaviour, validation and
+persistence, the `genwal composition` CLI, the MCP preference tools and
+overrides, and refresh preserving saved compositions (including original-layout
+plans).
 
 `tests/test_composition_phase3.py` covers:
 

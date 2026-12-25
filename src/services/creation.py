@@ -22,7 +22,11 @@ from src.backgrounds import (
     resolve_local_background,
     resolve_user_file,
 )
-from src.composition.preferences import CompositionPreferences, normalize_preset
+from src.composition.preferences import (
+    CompositionPreferences,
+    merge_composition_updates,
+    normalize_preset,
+)
 from src.content.models import (
     ContentDocument,
     ContentError,
@@ -175,26 +179,9 @@ def apply_composition_overrides(
         return base
     if not isinstance(updates, Mapping):
         raise ContentError("Composition preferences must be an object")
-    allowed = {
-        "preset",
-        "show_title",
-        "include_done",
-        "max_items",
-        "typography",
-        "safe_area",
-        "contrast",
-        "layout",
-        "theme",
-    }
-    unknown = sorted(set(updates) - allowed)
-    if unknown:
-        raise ContentError(
-            f"Unknown composition preference(s): {', '.join(unknown)}"
-        )
-    data = base.to_dict()
-    for key, value in updates.items():
-        data[key] = value
-    return CompositionPreferences.from_dict(data)
+    return CompositionPreferences.from_dict(
+        merge_composition_updates(base.to_dict(), updates)
+    )
 
 
 def validate_background_preferences(value: Any) -> dict[str, Any]:

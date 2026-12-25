@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import sys
@@ -357,9 +358,16 @@ class TestContrastAndPresets(unittest.TestCase):
     def test_tone_and_disabled_contrast_preferences(self):
         doc = make_document(2)
         gray = solid_background(1280, 720, (128, 128, 128))
-        default = render_document(gray, doc, {"text_color": "#8a8a8a"}, CompositionPreferences(preset="minimal"))
+        default = render_document(
+            gray, doc, {"text_color": "#8a8a8a"},
+            CompositionPreferences(preset="minimal", design_version=1),
+        )
         self.assertGreaterEqual(default.metadata["contrast"]["ratio"], 4.5 - 0.001)
         self.assertGreater(default.metadata["contrast"]["veil_opacity"], 0)
+        adaptive = render_document(
+            gray, doc, {"text_color": "#8a8a8a"}, CompositionPreferences(preset="minimal")
+        )
+        self.assertGreaterEqual(adaptive.metadata["contrast"]["ratio"], 4.5 - 0.001)
 
         disabled_prefs = CompositionPreferences(
             preset="minimal",
@@ -424,27 +432,37 @@ class TestAdaptiveLayouts(unittest.TestCase):
                 self.assertGreaterEqual(meta["font_sizes"]["body"], max(4, int(16 * min(width, height) / 1080)))
                 assert_boxes_inside_safe(self, meta)
 
-    def test_font_size_scales_with_resolution(self):
+    def _render_pair(self, version):
         doc = make_document(3)
-        small = render_document(
-            solid_background(640, 360, (40, 40, 60)),
-            doc,
-            PALETTE,
-            CompositionPreferences(preset="minimal"),
-            resolution=(1920, 1080),
-        )
-        large = render_document(
-            solid_background(640, 360, (40, 40, 60)),
-            doc,
-            PALETTE,
-            CompositionPreferences(preset="minimal"),
-            resolution=(3840, 2160),
-        )
+        return [
+            render_document(
+                solid_background(640, 360, (40, 40, 60)),
+                doc,
+                PALETTE,
+                CompositionPreferences(preset="minimal", design_version=version),
+                resolution=size,
+            )
+            for size in ((1920, 1080), (3840, 2160))
+        ]
+
+    def test_font_size_scales_with_resolution(self):
+        small, large = self._render_pair(1)
         self.assertAlmostEqual(
             large.metadata["font_sizes"]["body"] / small.metadata["font_sizes"]["body"],
             2.0,
             delta=0.15,
         )
+        self.assertAlmostEqual(
+            large.metadata["safe_area"]["left"] / small.metadata["safe_area"]["left"],
+            2.0,
+            delta=0.15,
+        )
+
+    def test_adaptive_font_size_scales_sublinearly(self):
+        small, large = self._render_pair(2)
+        ratio = large.metadata["font_sizes"]["body"] / small.metadata["font_sizes"]["body"]
+        self.assertGreater(ratio, 1.6)
+        self.assertLess(ratio, 1.95)
         self.assertAlmostEqual(
             large.metadata["safe_area"]["left"] / small.metadata["safe_area"]["left"],
             2.0,
@@ -488,13 +506,30 @@ class TestAdaptiveLayouts(unittest.TestCase):
             solid_background(800, 400, (34, 44, 64)),
             make_document(15),
             PALETTE,
-            CompositionPreferences(preset="editorial"),
+            CompositionPreferences(preset="editorial", design_version=1),
             resolution=(3440, 1440),
         )
         self.assertEqual(result.metadata["columns"], 3)
         self.assertEqual(result.metadata["items_rendered"], 15)
         self.assertFalse(result.metadata["truncated"])
         assert_boxes_inside_safe(self, result.metadata)
+
+    def test_adaptive_ultrawide_keeps_many_items_in_focus_zone(self):
+        result = render_document(
+            solid_background(800, 400, (34, 44, 64)),
+            make_document(15),
+            PALETTE,
+            CompositionPreferences(preset="editorial"),
+            resolution=(3440, 1440),
+        )
+        meta = result.metadata
+        self.assertGreaterEqual(meta["columns"], 2)
+        self.assertEqual(meta["items_rendered"], 15)
+        self.assertFalse(meta["truncated"])
+        # The focus zone on a 3440x1440 canvas is 2880px wide.
+        self.assertLessEqual(meta["content_rect"]["width"], 2880 * 0.6)
+        self.assertGreaterEqual(meta["safe_area"]["left"], meta["placement"]["focus_band_px"])
+        assert_boxes_inside_safe(self, meta)
 
     def test_long_text_wraps_without_overflow(self):
         long_text = (
@@ -559,10 +594,13 @@ class TestAdaptiveLayouts(unittest.TestCase):
 
     def test_safe_areas_keep_content_clear_of_chrome(self):
         doc = make_document(6)
-        for preset in ("minimal", "futuristic", "photography"):
-            with self.subTest(preset=preset):
+        for preset, version in itertools.product(
+            ("minimal", "futuristic", "photography"), (1, 2)
+        ):
+            with self.subTest(preset=preset, design_version=version):
                 prefs = CompositionPreferences(
                     preset=preset,
+                    design_version=version,
                     safe_area={
                         "icons": {"side": "left", "size": 140},
                         "dock": {"side": "bottom", "size": 80},
@@ -577,8 +615,12 @@ class TestAdaptiveLayouts(unittest.TestCase):
                     resolution=(1920, 1080),
                 )
                 meta = result.metadata
-                safe = resolve_safe_area(prefs.safe_area, 1920, 1080)
-                self.assertEqual(meta["safe_area"], safe.to_dict())
+                if version == 1:
+                    safe = resolve_safe_area(prefs.safe_area, 1920, 1080)
+                    self.assertEqual(meta["safe_area"], safe.to_dict())
+                else:
+                    # Adaptive margins sit inside the canvas edges, then zones apply.
+                    self.assertGreaterEqual(meta["safe_area"]["top"], 48 + 1080 * 0.05)
                 self.assertGreaterEqual(meta["safe_area"]["left"], 140)
                 self.assertLessEqual(meta["safe_area"]["bottom"], 1080 - 80)
                 self.assertLessEqual(meta["safe_area"]["top"], 1080)

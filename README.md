@@ -28,8 +28,11 @@ restore your original desktop exactly as it was.
   `reaction`), optional AI image backends, a local image file, or your current
   desktop wallpaper.
 - **Five composition presets.** `minimal`, `editorial`, `artistic`,
-  `futuristic` and `photography`, with adaptive layout, typography, safe areas
-  and automatic contrast.
+  `futuristic` and `photography`, with adaptive typography, configurable
+  position, sizes, margins, spacing and columns, safe areas and automatic
+  contrast.
+- **Works without an API key.** Local generated backgrounds and bundled quotes
+  by default; AI quotes and images are optional.
 - **Exact text rendering.** All text is rendered locally with Pillow. It is
   never drawn by an image model, so wording is exact and personal content stays
   local.
@@ -45,8 +48,8 @@ restore your original desktop exactly as it was.
   palette, typography and layout over a new background.
 - **Scheduled change detection.** An optional systemd user timer detects
   external wallpaper changes and recomposes after a delay.
-- **Optional stdio MCP server** with 19 tools and 2 resource templates for AI
-  agents.
+- **Optional stdio MCP server** with 20 tools and 2 resource templates for AI
+  agents, installed only if you ask for it.
 - **One service layer.** The CLI and the MCP server share the same catalog and
   application services, so IDs created in one work in the other.
 
@@ -80,36 +83,63 @@ as unsupported and are never flattened or replaced.
 curl -fsSL https://gen-wal.carboralabs.com/install | bash
 ```
 
-Run it from an interactive terminal; the installer asks a few questions. It:
+The installer always installs a published
+[GitHub release](https://github.com/nicemit/gen-wal/releases), the latest stable
+one by default, and never an unreleased branch. It:
 
-1. Clones the repository to `~/.gen-wal` (or runs `git pull` if it already
-   exists).
-2. On Debian/Ubuntu, installs `python3`, `python3-venv`, `python3-pip`, `git`
-   and `curl` with `apt-get` if they are missing. On other distributions, install
-   Python 3.10+, the `venv` module and `git` yourself first.
-3. Creates a virtual environment at `~/.gen-wal/venv` and installs
-   `requirements.txt`.
-4. Creates `~/.config/genwal/config.json` from `config.example.json` and the
-   starter goals document at `~/.local/share/genwal/content.json`.
-5. Optionally stores an OpenRouter API key and selects current free/low-cost
-   models for AI backgrounds. Leave it blank to stay fully local.
-6. Installs a systemd user service and a daily timer (`gen-wal.timer`) at the
-   time you choose.
+1. Looks up the release (tags use the form `genwalv2.0.0`), prints the version it
+   is installing, and stops with a clear error if the release does not exist.
+2. On Debian/Ubuntu, installs `python3`, `python3-venv`, `python3-pip` and `curl`
+   with `apt-get` if they are missing. On other distributions, install Python
+   3.10+ and its `venv` module yourself first. Git is not needed.
+3. Unpacks the release to `~/.gen-wal`, creates (or reuses) the virtual
+   environment at `~/.gen-wal/venv` and installs `requirements.txt`.
+4. Creates `~/.config/genwal/config.json` and the starter goals document at
+   `~/.local/share/genwal/content.json` on first install. Existing configuration
+   is kept on upgrades.
+5. Asks three questions: the daily refresh time, an optional OpenRouter API key
+   (press Enter to skip; Gen-Wal works fully without one), and
+   `Install MCP support for AI agents? (OpenCode, Claude Code, etc.) [y/N]`.
+6. Installs a systemd user service and a daily timer (`gen-wal.timer`).
 7. Installs the `genwal` command to `~/.local/bin` and bash completion.
 
-To update, run the same command again. To uninstall, run `genwal uninstall`.
+Options (pass them after `bash -s --`):
+
+```bash
+curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --version 2.0.0   # a specific release
+curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp             # include MCP support
+curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --yes --no-mcp --schedule 07:00
+```
+
+| Option | Environment variable | Meaning |
+| :--- | :--- | :--- |
+| `--version X` | `GENWAL_VERSION` | Install release `X` instead of the latest stable release |
+| `--mcp` / `--no-mcp` | `GENWAL_MCP=1` / `0` | Install (or skip) optional MCP support without asking |
+| `--schedule HH:MM` | `GENWAL_SCHEDULE` | Daily refresh time (default `06:30`, or the current schedule) |
+| `--yes`, `--non-interactive` | `GENWAL_NONINTERACTIVE=1` | Never prompt; use options and defaults |
+| | `OPENROUTER_API_KEY` | Enable AI quotes and images with this key |
+
+Without a terminal (for example in CI), the installer runs non-interactively
+and skips MCP unless `--mcp` or `GENWAL_MCP=1` is given. To update, run the same
+command again. To uninstall, run `genwal uninstall`. `genwal --version` prints
+the installed version.
 
 ### Optional: MCP server
 
-The MCP server needs the official Python MCP SDK (`mcp>=2,<3`), which is not
-installed by default. Install it into Gen-Wal's virtual environment:
+MCP support is optional and is only installed when you answer `y` to the
+installer question or pass `--mcp`. It installs `requirements-mcp.txt` (the
+official Python MCP SDK, `mcp>=2,<3`) into Gen-Wal's virtual environment and
+prints setup snippets for OpenCode and Claude Code. To add it later:
 
 ```bash
-~/.gen-wal/venv/bin/pip install -r ~/.gen-wal/requirements-mcp.txt
+curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
+# or
+~/.gen-wal/venv/bin/python -m pip install -r ~/.gen-wal/requirements-mcp.txt
 genwal mcp    # stdio MCP server
 ```
 
-See [docs/MCP.md](docs/MCP.md) for client configuration.
+Without MCP support, `genwal mcp` prints these install instructions instead of
+a traceback. See [docs/MCP.md](docs/MCP.md) for client configuration.
 
 ---
 
@@ -187,10 +217,11 @@ document:
 {
   "composition": {
     "preset": "editorial",
-    "show_title": true,
-    "include_done": false,
-    "max_items": null,
-    "typography": { "alignment": "left", "wrap": "balanced" },
+    "position": { "horizontal": "right", "vertical": "bottom", "offset_y": -40 },
+    "typography": { "heading_size": 44, "item_size": 26, "alignment": "right" },
+    "spacing": { "margin_x": "6%", "item": 1.0 },
+    "max_width": "40%",
+    "columns": "auto",
     "safe_area": { "icons": { "side": "left", "size": 80 }, "dock": 72 },
     "contrast": { "enabled": true, "min_ratio": 4.5, "tone": "auto" }
   }
@@ -198,7 +229,23 @@ document:
 ```
 
 Presets: `minimal`, `editorial`, `artistic`, `futuristic` (alias `cyberpunk`)
-and `photography`. Override for one run with `--preset`. See
+and `photography`. Every value you leave out uses the preset's default. Text
+sizes adapt to the display instead of scaling linearly, and on ultrawide
+screens the text stays within a centred focus area instead of stretching
+across the panel.
+
+```bash
+genwal composition show                          # Saved composition
+genwal composition set position.horizontal right # left | center | right | "30%"
+genwal composition set typography.item_size 26   # px at 1080p, adapted; "26px" = exact
+genwal composition set spacing.margin_x 6%       # number, "Npx" or "N%"
+genwal composition reset position                # Back to the preset default
+genwal composition options                       # Every field, valid values and preset defaults
+```
+
+`genwal config set composition.<field> <value>` uses the same validation.
+Override the preset for one run with `--preset`. Wallpapers already in the
+catalog keep their own composition when refreshed. See
 [docs/COMPOSITION.md](docs/COMPOSITION.md) for examples.
 
 ## Backgrounds
@@ -246,7 +293,7 @@ See [docs/AUTOMATION.md](docs/AUTOMATION.md).
 
 ## MCP server
 
-`genwal mcp` exposes 19 tools (12 wallpaper, 7 content) and two resource
+`genwal mcp` exposes 20 tools (13 wallpaper, 7 content) and two resource
 templates (`genwal://wallpapers/{id}/image` and `.../metadata`) over local stdio.
 It has no network listener, no shell or raw config tools, and never returns API
 keys. See [docs/MCP.md](docs/MCP.md).
@@ -259,11 +306,16 @@ Gen-Wal is local-first:
 
 - Procedural backgrounds, content storage, composition and text rendering all
   run locally.
-- The installer configures OpenRouter (`image_provider: "ai"`,
-  `ai.backend: "openrouter"`) only as an optional background generator. Without
-  an API key, or if a request fails, Gen-Wal falls back to the local `mesh`
-  provider. Set `image_provider` to a procedural provider to never contact an
-  AI service.
+- No API key is needed. By default Gen-Wal uses the local `mesh` background
+  generator and the bundled quotes (`image_provider: "mesh"`,
+  `quote_provider: "csv"`). Content, composition, catalog, refresh,
+  auto-compose, restore and the MCP server all work without a key.
+- AI is opt-in: `genwal ai enable --key sk-or-...` switches quotes and images
+  to OpenRouter (or `--backend openai|openai_compatible|ollama`),
+  `genwal ai status` shows the current state and `genwal ai disable` switches
+  back. If AI is selected but no key is available, Gen-Wal uses the local
+  providers without contacting the service; if a request fails it falls back
+  the same way.
 - Your content is never placed in AI prompts or sent to image generation. With
   content sources configured, the AI quote provider is not called.
 - Supported AI backends: `openrouter` (text and images), `openai` (text and
@@ -308,8 +360,12 @@ genwal refresh <wallpaper_id> [--display SEL] [--json]  # Background-only refres
 genwal history [list]                          # History files with catalog IDs
 genwal history apply <N>                       # Re-apply a history entry
 
-# Content
+# Content and layout
 genwal content list|get|add|update|done|remove|resolve|providers|init|path|enable
+genwal composition show|set KEY VALUE|reset [FIELD...]|options
+
+# Optional AI
+genwal ai status|enable [--key KEY] [--backend NAME]|disable [--forget-key]
 
 # Automation
 genwal auto-compose status|enable|disable|check   # alias: genwal automation
@@ -329,6 +385,7 @@ genwal mcp                                     # Optional stdio MCP server
 genwal palette preview                         # Five palette variations
 genwal seed                                    # Active deterministic seed
 genwal doctor                                  # Paths and config health
+genwal --version                               # Installed version
 genwal uninstall                               # Remove Gen-Wal
 ```
 

@@ -5,32 +5,62 @@ configs without content sources, a legacy quote). Your goals, reminders and
 other content are never sent to an AI service: all text is rendered locally by
 the Pillow composition engine after the background is created.
 
-## Activating AI backgrounds
+## Without an API key
 
-Set `image_provider` to `"ai"` and configure an `"ai"` block in
-`~/.config/genwal/config.json`. OpenRouter is the default backend in
-`config.example.json`, and the installer offers to store an OpenRouter key.
+Gen-Wal is fully usable without a key, and that is the default:
+
+| Feature | Without a key |
+| :--- | :--- |
+| Backgrounds | Local generators (`mesh` by default; also `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`), your own image, or your current desktop wallpaper |
+| Content (goals, reminders, intentions) | Works; content is always local |
+| Legacy quotes | Bundled quote list (`csv`) |
+| Composition, presets, layout controls | Works |
+| Catalog, preview, apply, restore, refresh | Works |
+| Auto-compose | Works |
+| MCP server | Works (optional install) |
+| AI backgrounds and AI quotes | Need a key (or a local `openai_compatible`/`ollama` server) |
+
+The installer only asks for a key on first install and accepts an empty answer.
+If an `ai` provider is selected but no key is configured (or only a placeholder
+such as `YOUR_OPENROUTER_API_KEY`), Gen-Wal prints a one-line notice and uses
+the local providers without contacting the AI service.
+
+## Enabling AI later
+
+```bash
+genwal ai enable --key sk-or-...      # OpenRouter key from https://openrouter.ai/keys
+genwal ai status                      # What is enabled and whether a key is set
+genwal ai disable                     # Back to local images and quotes (--forget-key removes the key)
+```
+
+`genwal ai enable` stores the key in `~/.config/genwal/config.json`, sets
+`image_provider` and `quote_provider` to `ai` (use `--images-only` or
+`--quotes-only` for one of them), and picks a current free OpenRouter text
+model (and a free image model when one is offered). It refuses to enable AI if
+no key is available. Other options: `--backend openai|openai_compatible|ollama`,
+`--no-model-lookup`, and `--key -` to read the key from standard input. You can
+also keep the key in `OPENROUTER_API_KEY` (or `OPENAI_API_KEY`) instead of the
+config file. To pass a key to a fresh install, set `OPENROUTER_API_KEY` when
+running the installer.
+
+## Activating AI backgrounds manually
+
+The same result in `~/.config/genwal/config.json`:
 
 ```json
 {
     "image_provider": "ai",
     "ai": {
         "backend": "openrouter",
-        "api_key": "YOUR_OPENROUTER_KEY",
+        "api_key": "sk-or-...",
         "image_model": "bytedance-seed/seedream-5-0-flash"
     }
 }
 ```
 
-If the backend is missing, misconfigured, or a request fails, Gen-Wal prints a
-warning and falls back to the local `mesh` provider. Generated AI images are
-cached in `~/.cache/genwal/ai/` per seed and backend.
-
-To never contact an AI service, use a procedural provider:
-
-```bash
-genwal config set image_provider mesh
-```
+If the backend is missing, misconfigured, has no key, or a request fails,
+Gen-Wal falls back to the local `mesh` provider. Generated AI images are cached
+in `~/.cache/genwal/ai/` per seed and backend.
 
 ## Prompt generation
 
@@ -62,7 +92,7 @@ A single API key covers text and images:
     "quote_provider": "ai",
     "ai": {
         "backend": "openrouter",
-        "api_key": "YOUR_OPENROUTER_KEY",
+        "api_key": "sk-or-...",
         "model": "google/gemma-4-31b-it:free",
         "image_model": "bytedance-seed/seedream-5-0-flash"
     }
@@ -73,10 +103,10 @@ A single API key covers text and images:
 `api_key` if `OPENROUTER_API_KEY` is set in the environment. The aspect ratio
 is derived from the configured `resolution`.
 
-OpenRouter offers free text models (IDs ending in `:free`), which the installer
-selects automatically. Free image models are only sometimes offered; when none
-are available the installer selects a low-cost image model. Check current
-models at https://openrouter.ai/models.
+OpenRouter offers free text models (IDs ending in `:free`), which
+`genwal ai enable` selects automatically. Free image models are only sometimes
+offered; when none are available the configured low-cost image model is kept.
+Check current models at https://openrouter.ai/models.
 
 ```bash
 genwal config set ai.api_key 'sk-or-...'
@@ -91,7 +121,7 @@ genwal config set ai.image_model 'bytedance-seed/seedream-5-0-flash'
     "image_provider": "ai",
     "ai": {
         "backend": "openai",
-        "api_key": "YOUR_API_KEY",
+        "api_key": "sk-...",
         "model": "dall-e-3"
     }
 }

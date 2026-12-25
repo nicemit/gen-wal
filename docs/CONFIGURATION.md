@@ -28,7 +28,7 @@ Gen-Wal is a simple daemon that fires once per day via systemd. The pipeline:
 5. **Fetch Content** — Resolves configured content sources (local goals/reminders by default for new installs), or falls back to the legacy quote provider.
 6. **Generate Image** — Creates a procedural background (mesh, voronoi, waves, ribbons, reaction, aurora, etc.).
 7. **Post-Processing** — Applies vignette and grain effects.
-8. **Layout** — Composes the text and image using the selected layout engine.
+8. **Compose** — Renders the content document through the selected visual preset, adaptive layout, typography, safe areas, and automatic contrast handling.
 9. **Set Wallpaper** — Updates the desktop background.
 
 ---
@@ -45,9 +45,14 @@ Gen-Wal is a simple daemon that fires once per day via systemd. The pipeline:
 | `quote_provider` | Legacy quote source (when content sources are not configured) | `csv`, `ai` | `ai` |
 | `content.sources` | Ordered composable content sources | list of provider names or `{provider, enabled, limit, types, options}` | none (legacy quotes) |
 | `composition.layout` | Override top-level `layout` | `minimal`, `centered` | falls back to `layout` |
+| `composition.preset` | Visual composition preset | `minimal`, `editorial`, `artistic`, `futuristic`, `photography` | derived from `layout` |
+| `composition.show_title` | Render the content document title | `true`, `false` | `true` |
 | `composition.include_done` | Include done items in resolved content | `true`, `false` | `false` |
 | `composition.max_items` | Maximum combined content items | integer or `null` | `null` |
-| `layout` | Text composition strategy | `minimal`, `centered` | `minimal` |
+| `composition.typography` | Font family/weight, scale, spacing, alignment, wrapping | object | preset defaults |
+| `composition.safe_area` | Margins and icon/dock/panel/taskbar zones | object | 5.5% base margin |
+| `composition.contrast` | Automatic contrast, tone, scrim, shadow | object | enabled, ratio 4.5, auto tone |
+| `layout` | Legacy composition strategy | `minimal`, `centered` | `minimal` |
 | `layout_hint` | Layout hint from theme | `minimal`, `centered` | `minimal` |
 | `palette_hint` | Palette hint from theme | `dark`, `light`, `warm`, `cool` | `dark` |
 | `quote_style` | Quote style hint from theme | `stoic`, `concise`, `builder`, `zen`, `deepwork` | `stoic` |
@@ -220,9 +225,28 @@ display selection live in config, never in the content document:
     ]
   },
   "composition": {
+    "preset": "minimal",
+    "show_title": true,
     "layout": "minimal",
     "include_done": false,
-    "max_items": null
+    "max_items": null,
+    "typography": {
+      "family": "sans",
+      "alignment": "left",
+      "wrap": "normal",
+      "scale": 1.0
+    },
+    "safe_area": {
+      "icons": { "side": "left", "size": 80 },
+      "dock": 60,
+      "panel": 36
+    },
+    "contrast": {
+      "enabled": true,
+      "min_ratio": 4.5,
+      "tone": "auto",
+      "shadow": true
+    }
   }
 }
 ```
@@ -230,8 +254,10 @@ display selection live in config, never in the content document:
 Multiple sources are combined in order. If no `content.sources` are configured
 (existing installations), Gen-Wal keeps using `quote_provider`. New
 installations copy `config.example.json` with `local_json` enabled and create
-the starter goals file. See [CONTENT.md](CONTENT.md) for the full model,
-provider interface, service API, and Phase 2 compatibility notes.
+the starter goals file. See [CONTENT.md](CONTENT.md) for the full content
+model, provider interface, service API, and compatibility notes, and
+[COMPOSITION.md](COMPOSITION.md) for presets, typography, safe areas, contrast
+handling, adaptive layouts, and visual examples.
 
 ```bash
 genwal content list --json
@@ -257,8 +283,8 @@ genwal schedule show           # Full systemd debug output
 
 | Command | Description |
 | :--- | :--- |
-| `genwal run` | Generate and apply wallpaper now |
-| `genwal preview` | Generate to `/tmp`, don't apply to OS |
+| `genwal run [--preset <name>]` | Generate and apply wallpaper now |
+| `genwal preview [--provider <name>] [--preset <name>]` | Generate to `/tmp`, don't apply to OS |
 | `genwal theme list` | List available themes |
 | `genwal theme use <name>` | Switch active theme (writes to config) |
 | `genwal theme edit <name>` | Create/edit a theme file |

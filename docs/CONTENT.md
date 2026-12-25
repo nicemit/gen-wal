@@ -23,8 +23,8 @@ src.content.service.ContentService
 
 src.services.wallpaper_service.WallpaperService.generate()
    └── when content.sources is configured, calls ContentService.collect()
-       and uses the visible item texts; otherwise preserves the legacy
-       quote_provider path.
+       and renders the resulting ContentDocument through the Phase 3
+       composition engine; otherwise preserves the legacy quote_provider path.
 ```
 
 `src.content` uses lazy package exports so content models can be imported by
@@ -129,10 +129,20 @@ Content source selection and composition preferences live in `config.json`:
     ]
   },
   "composition": {
+    "preset": "minimal",
+    "show_title": true,
     "layout": "minimal",
     "theme": "minimal",
     "include_done": false,
-    "max_items": null
+    "max_items": null,
+    "typography": {},
+    "safe_area": {},
+    "contrast": {
+      "enabled": true,
+      "min_ratio": 4.5,
+      "tone": "auto",
+      "shadow": true
+    }
   }
 }
 ```
@@ -147,6 +157,9 @@ Content source selection and composition preferences live in `config.json`:
 - `composition.layout`/`composition.theme` fall back to the legacy top-level
   `layout`/`theme` keys. `composition.include_done` defaults to `false`, and
   `composition.max_items` limits the final combined document.
+- Phase 3 visual presentation lives under `composition.preset`,
+  `composition.typography`, `composition.safe_area`, and
+  `composition.contrast`; see [COMPOSITION.md](COMPOSITION.md).
 - Existing configs with no `content.sources` keep their legacy quote behavior.
 
 ## Local JSON storage
@@ -189,7 +202,7 @@ CLI, the pipeline, and future MCP/GUI consumers:
 
 All content errors are surfaced as `ContentError` (a `ValueError` subclass).
 
-## Pipeline connection (minimal)
+## Pipeline connection
 
 `WallpaperService.generate()` builds `CompositionPreferences` from config and
 uses `composition.theme`/`composition.layout` (with legacy fallbacks). When at
@@ -197,20 +210,28 @@ least one content source is enabled:
 
 1. `ContentService.collect()` resolves visible items (`include_done` defaults
    to `false`, `max_items` optional).
-2. If items exist, their `.text` values are joined with newlines and used as
-   the wallpaper text. `GenerationResult.content_providers` lists the source
-   providers used. The legacy `quote_provider` is not called.
+2. If items exist, the resulting `ContentDocument` is passed to the Phase 3
+   composition engine, which renders each item with the selected preset,
+   adaptive layout, typography, safe areas, and automatic contrast. The
+   legacy joined-text `quote` value is still exposed on `GenerationResult` for
+   compatibility, and `GenerationResult.preset`/`composition` carry the visual
+   metadata. `GenerationResult.content_providers` lists the source providers
+   used. The legacy `quote_provider` is not called.
 3. If no visible items exist (for example all items are marked done), Gen-Wal
-   logs a warning and falls back to the legacy `quote_provider`.
+   logs a warning and falls back to the legacy `quote_provider` (rendered as a
+   single quote item).
 
-When no content source is configured, the legacy quote flow is unchanged and
-byte-for-byte deterministic for the same config and seed.
+When no content source is configured, the legacy quote flow wraps the quote as
+a single `quote` item and renders it through the composition engine; the
+default minimal preset preserves deterministic output and byte-identical
+results for the same config and seed.
 
 Privacy note: content text is not placed into the image provider environment
 (`env["quote"]` remains unset as before), so personal goals/reminders are not
 sent to external image generation. With content sources configured, the
-external AI quote provider is skipped as well. This preserves the approved
-default that personal content is not sent to external services.
+external AI quote provider is skipped as well. All text, including personal
+content, is rendered locally by the composition engine. This preserves the
+approved default that personal content is not sent to external services.
 
 ## CLI
 
@@ -235,6 +256,10 @@ genwal content remove <id>
 genwal content providers
 genwal content resolve [--type goal] [--all] [--json]
 genwal content enable [provider]         # Opt in an existing install (default local_json)
+
+# Preview or render with a visual preset override
+genwal preview --preset editorial
+genwal run --preset photography
 ```
 
 `genwal content resolve` combines configured `content.sources` and prints the
@@ -264,29 +289,15 @@ configuration.
 - Content JSON is versioned; future schema migrations can extend
   `migrate_document()`.
 
-## Limitations and Phase 3 proposal
+## Current limitations
 
-Not included in Phase 2:
+Phase 3 added the composition and visual rendering engine; see
+[COMPOSITION.md](COMPOSITION.md). Not included yet:
 
-- No MCP server or GUI yet; `ContentService` and `WallpaperService` are the
-  shared service boundary.
+- No MCP server or GUI; `ContentService` and `WallpaperService` are the shared
+  service boundary for future consumers.
 - No external content integrations (Todoist remains the first candidate).
 - No user-plugin filesystem discovery for content providers.
-- No full composition engine: layouts still render one plain text string;
-  per-item typography, placement, type-specific styling, and richer content
-  rendering are deferred.
 - No task-management workflows; `done` is display-only.
-
-Proposed Phase 3 scope (for approval before implementation):
-
-1. Build the composition engine on top of `CompositionPreferences` and
-   `ContentDocument`: per-item rendering (or intentional list/line rendering),
-   layout templates, and type-aware presentation without coupling content
-   models to visuals.
-2. Add an optional MCP server using the official Python SDK, exposing
-   `ContentService` and `WallpaperService` operations (list/add/update/done/
-   remove content, resolve sources, preview/generate/apply/unset/status) with
-   the same validation and no duplicated logic.
-3. Keep content providers pluggable and decide whether to add filesystem
-   plugin discovery and the first read-only integration behind explicit user
-   configuration and privacy boundaries.
+- No per-display wallpaper composition or multi-monitor layout splitting yet;
+  generation targets the primary display resolution.

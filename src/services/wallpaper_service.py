@@ -115,7 +115,6 @@ class WallpaperService:
         """Generate a wallpaper image without changing the desktop wallpaper."""
         from src.color.strategies import apply_strategy, compute_color_strategy
         from src.env import collect_env_signals
-        from src.layouts import get_layout
         from src.providers import auto_register, get_provider
         from src.renderer import apply_grain, apply_vignette
         from src.seed import derive_seed, generate_daily_seed
@@ -182,6 +181,9 @@ class WallpaperService:
 
         content_providers: list[str] = []
         quote = None
+        render_document = None
+        render_prefs = composition_prefs
+        from src.content.models import ContentDocument, ContentItem
         from src.content.service import ContentService
 
         content_service = ContentService(config=cfg)
@@ -196,6 +198,7 @@ class WallpaperService:
                     for source in composition_prefs.enabled_sources
                 ]
                 quote = "\n".join(item.text for item in content_document.items)
+                render_document = content_document
                 emit(f"    > Content sources: {', '.join(content_providers)}")
             elif log:
                 print(
@@ -206,6 +209,15 @@ class WallpaperService:
             emit("📝 Fetching Quote...")
             quote_prov = get_provider('quote', quote_name, cfg)
             quote = quote_prov.generate(base_seed, env, theme_hints)
+            quote_text = str(quote).strip() or "—"
+            render_document = ContentDocument(
+                title="",
+                items=[ContentItem(id="legacy-quote", type="quote", text=quote_text)],
+            )
+            # Legacy quote text is always rendered regardless of content limits.
+            render_prefs = replace(
+                composition_prefs, max_items=None, include_done=True
+            )
         emit(f'    > "{quote}"')
 
         emit("🖼️  Generating Image...")
@@ -216,9 +228,20 @@ class WallpaperService:
         base_image = apply_grain(base_image, seed=pattern_seed, strength=8)
 
         # 3. Composition
-        emit(f"📐 Applying Layout: {layout_name}...")
-        layout_engine = get_layout(layout_name, cfg)
-        final_image = layout_engine.compose(base_image, quote, palette, resolution)
+        from src.composition.engine import render_document as compose_document
+
+        emit(
+            f"📐 Composing Layout: {layout_name} "
+            f"(preset: {composition_prefs.preset})..."
+        )
+        composition = compose_document(
+            base_image,
+            render_document,
+            palette,
+            render_prefs,
+            resolution,
+        )
+        final_image = composition.image
 
         # 4. Storage
         date_str = datetime.now().strftime('%Y-%m-%d')
@@ -248,6 +271,8 @@ class WallpaperService:
             color_mode=color_mode,
             quote=str(quote),
             content_providers=content_providers,
+            preset=composition_prefs.preset,
+            composition=composition.metadata,
             created_at=_now_iso(),
         )
 

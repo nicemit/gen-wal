@@ -19,12 +19,24 @@ def main():
     parser = argparse.ArgumentParser(description="Gen-Wal: Deterministic Generative Wallpaper Daemon")
     subparsers = parser.add_subparsers(dest="command")
 
+    from src.composition.preferences import SUPPORTED_PRESETS
+
     # genwal run
     run_parser = subparsers.add_parser("run", help="Run full pipeline execution")
-    
+    run_parser.add_argument(
+        "--preset",
+        choices=SUPPORTED_PRESETS,
+        help="Temporarily override the composition preset",
+    )
+
     # genwal preview
     preview_parser = subparsers.add_parser("preview", help="Generate to tmp, do not apply to OS")
     preview_parser.add_argument("--provider", help="Temporarily override the image provider")
+    preview_parser.add_argument(
+        "--preset",
+        choices=SUPPORTED_PRESETS,
+        help="Temporarily override the composition preset",
+    )
 
     # genwal showcase
     showcase_parser = subparsers.add_parser("showcase", help="Generate gallery showcasing multiple providers")
@@ -110,12 +122,23 @@ def main():
         sys.exit(1)
         
     if args.command == "run":
-        run_pipeline(preview=False)
+        overrides = {}
+        if getattr(args, 'preset', None):
+            cfg = load_config()
+            composition = dict(cfg.get("composition", {}) or {})
+            composition["preset"] = args.preset
+            overrides["composition"] = composition
+        run_pipeline(preview=False, overrides=overrides or None)
     elif args.command == "preview":
         overrides = {}
         if getattr(args, 'provider', None):
             overrides['image_provider'] = args.provider
-        run_pipeline(preview=True, overrides=overrides)
+        if getattr(args, 'preset', None):
+            cfg = load_config()
+            composition = dict(cfg.get("composition", {}) or {})
+            composition["preset"] = args.preset
+            overrides["composition"] = composition
+        run_pipeline(preview=True, overrides=overrides or None)
     elif args.command == "showcase":
         # Generate showcasing using several builtin providers
         providers = ["mesh", "flow", "voronoi", "reaction", "waves"]
@@ -232,6 +255,11 @@ def main():
                 "palette_provider": ["system_theme", "theme_palette", "random"],
                 "quote_provider": ["csv", "ai"],
                 "layout": ["minimal", "centered"],
+                "composition.layout": ["minimal", "centered"],
+                "composition.preset": list(SUPPORTED_PRESETS),
+                "composition.contrast.tone": ["auto", "dark", "light"],
+                "composition.typography.alignment": ["left", "center", "right"],
+                "composition.typography.wrap": ["normal", "balanced"],
                 "color_mode": ["minimal", "balanced", "vibrant", "wild"],
                 "layout_hint": ["minimal", "centered"],
                 "palette_hint": ["dark", "light", "warm", "cool"],

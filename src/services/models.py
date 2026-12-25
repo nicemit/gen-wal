@@ -21,6 +21,8 @@ class GenerationResult:
     color_mode: str = "balanced"
     quote: str = ""
     content_providers: list[str] = field(default_factory=list)
+    preset: str = "minimal"
+    composition: dict[str, Any] = field(default_factory=dict)
     created_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:

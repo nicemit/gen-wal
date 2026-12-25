@@ -47,6 +47,7 @@ Gen-Wal is a small local daemon written in Python that:
 - Reads a text-based theme (e.g. Stoic, Builder, Terminal) and applies it to `config.json`
 - Reads local goals/reminders (or a legacy CSV/AI quote) as wallpaper text
 - Generates a matching procedural background image (mesh, voronoi, gradient, flow, aurora, waves, ribbons, reaction…)
+- Composes each item with adaptive layout, typography, safe areas, automatic contrast, and five visual presets (`minimal`, `editorial`, `artistic`, `futuristic`, `photography`)
 - Applies post-processing effects (vignette, grain)
 - Updates the desktop wallpaper automatically via systemd
 
@@ -116,8 +117,29 @@ genwal content enable                    # Opt an existing install into local go
 ```
 
 See [docs/CONTENT.md](docs/CONTENT.md) for the content model, provider
-registry, composition preferences, storage format, CLI, and compatibility
-details.
+registry, storage format, CLI, and compatibility details.
+
+Visual presentation is configured separately under `composition`:
+
+```json
+{
+  "composition": {
+    "preset": "editorial",
+    "show_title": true,
+    "include_done": false,
+    "max_items": null,
+    "typography": { "alignment": "left", "wrap": "balanced" },
+    "safe_area": { "icons": { "side": "left", "size": 80 }, "dock": 72 },
+    "contrast": { "enabled": true, "min_ratio": 4.5, "tone": "auto" }
+  }
+}
+```
+
+Presets: `minimal`, `editorial`, `artistic`, `futuristic` (alias
+`cyberpunk`), and `photography`. Override the preset for one run with
+`genwal preview --preset <name>` or `genwal run --preset <name>`. See
+[docs/COMPOSITION.md](docs/COMPOSITION.md) for typography, safe-area, contrast,
+adaptive layout, metadata, and visual examples.
 
 Key config options with their valid values:
 
@@ -140,6 +162,7 @@ Key config options with their valid values:
 | `image_provider` | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `ai` |
 | `color_mode` | `minimal`, `balanced`, `vibrant`, `wild` |
 | `layout` | `minimal`, `centered` |
+| `composition.preset` | `minimal`, `editorial`, `artistic`, `futuristic`, `photography` |
 | `palette_provider` | `system_theme`, `theme_palette`, `random` |
 | `quote_provider` | `csv`, `ai` |
 
@@ -181,8 +204,8 @@ Apply it with `genwal theme use deep_work`. The frontmatter keys get written dir
 
 ```bash
 # Generation
-genwal run                         # Generate and apply wallpaper now
-genwal preview                     # Generate to /tmp, don't apply
+genwal run                         # Generate and apply wallpaper now (--preset)
+genwal preview                     # Generate to /tmp, don't apply (--provider, --preset)
 
 # Themes
 genwal theme list                  # List available themes

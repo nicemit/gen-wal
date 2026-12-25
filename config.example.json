@@ -8,6 +8,21 @@
     "palette_hint": "dark",
     "quote_style": "stoic",
     "layout": "minimal",
+    "composition": {
+        "preset": "minimal",
+        "show_title": true,
+        "include_done": false,
+        "max_items": null,
+        "typography": {},
+        "safe_area": {},
+        "contrast": {
+            "enabled": true,
+            "min_ratio": 4.5,
+            "tone": "auto",
+            "shadow": true
+        }
+    },
+    "__composition_note__": "Presets: minimal, editorial, artistic, futuristic (cyberpunk), photography. Visual preferences live under composition, separate from content.json.",
     "__layout_options__": "minimal, centered",
     "quote_provider": "ai",
     "__quote_provider_options__": "csv, ai",

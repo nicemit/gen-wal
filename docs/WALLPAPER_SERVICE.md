@@ -107,11 +107,15 @@ can override auto-detection. Existing configs do not need changes.
 - `genwal unset` — restore the wallpaper that was active before Gen-Wal. Safe
   no-op with a message if Gen-Wal's wallpaper is no longer active.
 
-## Content integration (Phase 2)
+## Content and composition integration (Phases 2–3)
 
 Generation now consults `CompositionPreferences` from config. When
 `content.sources` is configured, `WallpaperService.generate()` resolves items
-through `src.content.service.ContentService` and uses the visible item text
-instead of the legacy quote provider; if no visible items exist it falls back
-to `quote_provider`. Configs without `content.sources` keep the exact legacy
-quote path. See [CONTENT.md](CONTENT.md).
+through `src.content.service.ContentService` and renders the resulting
+`ContentDocument` through the composition engine instead of joining item text
+into the legacy layout; if no visible items exist it falls back to
+`quote_provider`. Configs without `content.sources` keep the legacy quote
+provider source, wrapped as a single quote item and rendered by the engine with
+the minimal preset by default. `GenerationResult` exposes `preset` and
+`composition` metadata alongside the compatible `quote`/`layout` fields.
+See [CONTENT.md](CONTENT.md) and [COMPOSITION.md](COMPOSITION.md).

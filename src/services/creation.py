@@ -50,6 +50,17 @@ class ContentPlanError(ValueError):
         self.message = message
 
 
+def configured_resolution(cfg: Any) -> tuple[int, int] | None:
+    """Fixed resolution from config, or None for ``"auto"`` (match the display)."""
+    value = cfg.get("resolution") if isinstance(cfg, Mapping) else None
+    if value is None or (isinstance(value, str) and value.strip().lower() == "auto"):
+        return None
+    try:
+        return normalize_resolution(value)
+    except ContentError:
+        return None
+
+
 def normalize_resolution(value: Any) -> tuple[int, int] | None:
     """Normalize ``{"width": w, "height": h}``, ``[w, h]`` or ``"WxH"``."""
     if value is None:
@@ -619,13 +630,7 @@ def render_wallpaper_asset(
             if native_size:
                 resolution = native_size
             else:
-                cfg_resolution = cfg.get("resolution", {}) or {}
-                resolution = normalize_resolution(
-                    {
-                        "width": cfg_resolution.get("width", 1920),
-                        "height": cfg_resolution.get("height", 1080),
-                    }
-                )
+                resolution = configured_resolution(cfg) or (1920, 1080)
         width, height = resolution
         log(f"🖼️  Generating Image ({image_name})...")
         image_prov = get_provider("image", image_name, cfg)

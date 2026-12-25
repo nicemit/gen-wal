@@ -184,6 +184,8 @@ new previews) accept:
   `height`. Do not combine `resolution` with `width`/`height`.
 - `display`: a display ID, name, or index selector; its native resolution is
   used when no explicit resolution is given.
+- With neither `resolution` nor `display`, generated backgrounds use the
+  configured `resolution`; the default `"auto"` matches the primary display.
 - `preferences` override composition fields for that request only and never
   change saved preferences: `preset`, `show_title`, `include_done`,
   `max_items`, `typography`, `position`, `spacing`, `max_width`, `columns`,

@@ -27,7 +27,7 @@ FALLBACK_DEFAULTS = {
     "theme": "minimal",
     "layout": "minimal",
     "seed": "auto",
-    "resolution": {"width": 1920, "height": 1080},
+    "resolution": "auto",
     "palette_provider": "system_theme",
     "image_provider": "mesh",
     "quote_provider": "csv",

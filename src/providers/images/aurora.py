@@ -1,6 +1,6 @@
-from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+from PIL import Image
 import random
-import math
 from src.providers.base import ImageProvider, register_provider
 
 class AuroraImageProvider(ImageProvider):
@@ -35,43 +35,37 @@ class AuroraImageProvider(ImageProvider):
         )
         
         colors = [accent_col, sec_col, third_col]
-        
-        # 1. Base color (deep background)
-        img = Image.new('RGB', (width, height), bg_col)
-        draw = ImageDraw.Draw(img)
-        
-        # 2. Draw 3-6 extremely large shapes scattered across canvas
+
+        # Soft colour fields in normalised coordinates, so the composition is
+        # the same at every resolution. Fields are evaluated on a coarse grid
+        # and upscaled; they contain no detail finer than the grid.
         num_blobs = rng.randint(3, 6)
-        
+        aspect = width / height
+        blobs = []
         for _ in range(num_blobs):
-            col = rng.choice(colors)
-            blob_radius = rng.randint(int(width * 0.3), int(width * 0.8))
-            
-            # Place centers randomly, allowing them to hang off edges
-            cx = rng.randint(int(-width * 0.2), int(width * 1.2))
-            cy = rng.randint(int(-height * 0.2), int(height * 1.2))
-            
-            x0 = cx - blob_radius
-            y0 = cy - blob_radius
-            x1 = cx + blob_radius
-            y1 = cy + blob_radius
-            
-            draw.ellipse([x0, y0, x1, y1], fill=col)
-            
-        # 3. Apply a massive Gaussian Blur to melt them together into the "Aurora/Mesh" effect
-        # The larger the radius, the smoother the blobs blend. 
-        # (This is why macOS wallpapers look like pure gradients without edges)
-        blur_radius = rng.randint(int(width * 0.2), int(width * 0.4))
-        img = img.filter(ImageFilter.GaussianBlur(radius=blur_radius))
-        
-        # 4. Apply a subtle static overlay film grain
-        patch_size = 256
-        noise_patch = Image.new('L', (patch_size, patch_size))
-        pixels = [rng.randint(0, 30) for _ in range(patch_size * patch_size)]
-        noise_patch.putdata(pixels)
-        noise_scaled = noise_patch.resize((width, height), Image.Resampling.BILINEAR)
-        img = Image.blend(img, noise_scaled.convert('RGB'), alpha=0.08)
-        
-        return img
+            blobs.append((
+                rng.uniform(-0.15, 1.15) * aspect,
+                rng.uniform(-0.15, 1.15),
+                rng.uniform(0.25, 0.5),
+                rng.choice(colors),
+            ))
+
+        grid_h = max(2, min(height, 270))
+        grid_w = max(2, round(grid_h * aspect))
+        ys = np.linspace(0.0, 1.0, grid_h, dtype=np.float32)[:, None]
+        xs = np.linspace(0.0, aspect, grid_w, dtype=np.float32)[None, :]
+        base_weight = 0.04
+        total = np.full((grid_h, grid_w), base_weight, dtype=np.float32)
+        rgb = np.array(bg_col, dtype=np.float32) * total[..., None]
+        for bx, by, radius, col in blobs:
+            # Squared falloff keeps each field's own hue instead of averaging
+            # everything into one mid-tone.
+            weight = np.exp(-((xs - bx) ** 2 + (ys - by) ** 2) / (radius * radius))
+            total += weight
+            rgb += weight[..., None] * np.array(col, dtype=np.float32)
+        rgb /= total[..., None]
+
+        img = Image.fromarray(np.clip(rgb + 0.5, 0, 255).astype(np.uint8), "RGB")
+        return img.resize((width, height), Image.Resampling.BICUBIC)
 
 register_provider('image', AuroraImageProvider)

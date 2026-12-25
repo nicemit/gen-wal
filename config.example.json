@@ -74,10 +74,8 @@
     "huggingface": {
         "api_key": "hf_YOUR_TOKEN_HERE"
     },
-    "resolution": {
-        "width": 1920,
-        "height": 1080
-    },
+    "resolution": "auto",
+    "__resolution_note__": "\"auto\" renders generated backgrounds at the primary display's native size (falls back to 1920x1080 when it can't be detected). Use {\"width\": W, \"height\": H} for a fixed size.",
     "background": {
         "kind": "generated"
     },

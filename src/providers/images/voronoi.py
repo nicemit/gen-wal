@@ -1,4 +1,5 @@
-from PIL import Image, ImageFilter
+import numpy as np
+from PIL import Image
 import random
 import math
 from src.providers.base import ImageProvider, register_provider
@@ -44,88 +45,65 @@ class VoronoiImageProvider(ImageProvider):
         # Seed-derived parameters
         param_rng = random.Random(derive_seed(seed, "voronoi_params"))
         cell_count = param_rng.randint(30, 80)
-        edge_blur = param_rng.uniform(0.5, 2.0)
+        edge_width = param_rng.uniform(0.8, 2.0)
         shade_strength = param_rng.uniform(0.1, 0.35)
 
-        # Generate seed points on a jittered grid to avoid clumping
-        grid_dim = int(math.sqrt(cell_count))
-        if grid_dim < 1:
-            grid_dim = 1
+        # Seed points on a jittered grid to avoid clumping
+        grid_dim = max(1, int(math.sqrt(cell_count)))
         cell_w = width / grid_dim
         cell_h = height / grid_dim
-
         points = []
+        colors = []
         for r in range(grid_dim + 1):
             for c in range(grid_dim + 1):
-                cx = cell_w * c + rng.uniform(cell_w * 0.1, cell_w * 0.9)
-                cy = cell_h * r + rng.uniform(cell_h * 0.1, cell_h * 0.9)
-                col = rng.choice(extended_colors)
-                points.append((cx, cy, col))
-
-        # Compute at reduced resolution for performance
-        scale = 0.2
-        v_width = max(1, int(width * scale))
-        v_height = max(1, int(height * scale))
-
-        # Scale points
-        points_scaled = [(x * scale, y * scale, col) for x, y, col in points]
-
-        pixels = []
-        for py in range(v_height):
-            for px in range(v_width):
-                # Find closest and second-closest point
-                min_dist = float('inf')
-                min_dist2 = float('inf')
-                min_col = (0, 0, 0)
-
-                for sx, sy, col in points_scaled:
-                    dist = (px - sx) ** 2 + (py - sy) ** 2
-                    if dist < min_dist:
-                        min_dist2 = min_dist
-                        min_dist = dist
-                        min_col = col
-                    elif dist < min_dist2:
-                        min_dist2 = dist
-
-                # Distance shading: darken pixels closer to cell center
-                d = math.sqrt(min_dist) if min_dist > 0 else 0
-                d2 = math.sqrt(min_dist2) if min_dist2 > 0 else 1
-
-                # Edge detection: pixels near border between two cells
-                edge_ratio = d / (d2 + 0.001)
-
-                # Apply distance-based shading
-                shade = 1.0 - shade_strength * (1.0 - min(d / (cell_w * scale * 0.5), 1.0))
-
-                r_out = int(min_col[0] * shade)
-                g_out = int(min_col[1] * shade)
-                b_out = int(min_col[2] * shade)
-
-                # Blend toward edge color near cell boundaries
-                if edge_ratio > 0.85:
-                    edge_t = (edge_ratio - 0.85) / 0.15
-                    edge_t = min(edge_t * 0.6, 0.6)
-                    r_out = int(r_out * (1 - edge_t) + edge_color[0] * edge_t)
-                    g_out = int(g_out * (1 - edge_t) + edge_color[1] * edge_t)
-                    b_out = int(b_out * (1 - edge_t) + edge_color[2] * edge_t)
-
-                pixels.append((
-                    max(0, min(255, r_out)),
-                    max(0, min(255, g_out)),
-                    max(0, min(255, b_out)),
+                points.append((
+                    cell_w * c + rng.uniform(cell_w * 0.1, cell_w * 0.9),
+                    cell_h * r + rng.uniform(cell_h * 0.1, cell_h * 0.9),
                 ))
+                colors.append(rng.choice(extended_colors))
 
-        img = Image.new('RGB', (v_width, v_height))
-        img.putdata(pixels)
+        return _render_voronoi(
+            width,
+            height,
+            np.array(points, dtype=np.float32),
+            np.array(colors, dtype=np.float32),
+            np.array(edge_color, dtype=np.float32),
+            shade_strength=shade_strength,
+            shade_radius=cell_w * 0.5,
+            edge_px=edge_width * max(1.0, min(width, height) / 1080.0),
+        )
 
-        # Upscale with slight smoothing
-        img = img.resize((width, height), Image.Resampling.LANCZOS)
 
-        # Optional edge blur for softer cell boundaries
-        if edge_blur > 1.0:
-            img = img.filter(ImageFilter.GaussianBlur(radius=edge_blur))
+def _render_voronoi(width, height, points, colors, edge_color, *, shade_strength, shade_radius, edge_px):
+    """Full-resolution Voronoi with anti-aliased borders of ``edge_px`` width."""
+    out = np.empty((height, width, 3), dtype=np.uint8)
+    xs = np.arange(width, dtype=np.float32) + 0.5
+    rows_per_chunk = max(1, 4_000_000 // max(1, width * len(points)))
+    for y0 in range(0, height, rows_per_chunk):
+        y1 = min(height, y0 + rows_per_chunk)
+        ys = np.arange(y0, y1, dtype=np.float32) + 0.5
+        dx = xs[None, None, :] - points[:, 0, None, None]
+        dy = ys[None, :, None] - points[:, 1, None, None]
+        dist_sq = dx * dx + dy * dy
+        nearest_two = np.argpartition(dist_sq, 1, axis=0)[:2]
+        first = np.take_along_axis(dist_sq, nearest_two[:1], axis=0)[0]
+        second = np.take_along_axis(dist_sq, nearest_two[1:2], axis=0)[0]
+        swap = second < first
+        i1 = np.where(swap, nearest_two[1], nearest_two[0])
+        i2 = np.where(swap, nearest_two[0], nearest_two[1])
+        d1_sq = np.minimum(first, second)
+        d2_sq = np.maximum(first, second)
 
-        return img
+        # Exact distance to the bisector between the two nearest sites.
+        separation = np.linalg.norm(points[i2] - points[i1], axis=-1)
+        border = (d2_sq - d1_sq) / (2.0 * np.maximum(separation, 1e-3))
+
+        shade = 1.0 - shade_strength * (1.0 - np.minimum(np.sqrt(d1_sq) / shade_radius, 1.0))
+        rgb = colors[i1] * shade[..., None]
+        edge_t = np.clip((edge_px - border) + 0.5, 0.0, 1.0) * 0.45
+        rgb = rgb * (1.0 - edge_t[..., None]) + edge_color * edge_t[..., None]
+        out[y0:y1] = np.clip(rgb + 0.5, 0, 255).astype(np.uint8)
+    return Image.fromarray(out, "RGB")
 
 
 register_provider('image', VoronoiImageProvider)

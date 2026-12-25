@@ -40,6 +40,7 @@ from src.services.creation import (
     coerce_content_document,
     content_summary,
     load_content_plan,
+    configured_resolution,
     normalize_resolution,
     render_wallpaper_asset,
     validate_background_preferences,
@@ -155,9 +156,7 @@ class WallpaperService:
         return ""
 
     def _fill_display_resolution(self, displays: list[DisplayInfo], cfg: dict[str, Any]):
-        resolution = cfg.get("resolution", {}) if isinstance(cfg, dict) else {}
-        width = int(resolution.get("width", 0) or 0)
-        height = int(resolution.get("height", 0) or 0)
+        width, height = configured_resolution(cfg) or (0, 0)
         filled: list[DisplayInfo] = []
         for display in displays:
             if (display.width <= 0 or display.height <= 0) and width > 0 and height > 0:
@@ -199,9 +198,12 @@ class WallpaperService:
                 cfg[key] = value
 
         composition_prefs = CompositionPreferences.from_config(cfg)
-        width = cfg.get("resolution", {}).get("width", 1920)
-        height = cfg.get("resolution", {}).get("height", 1080)
-        resolution = normalize_resolution({"width": width, "height": height})
+        resolution = (
+            configured_resolution(cfg)
+            or self._detected_display_size(self._resolve_backend(cfg))
+            or (1920, 1080)
+        )
+        width, height = resolution
 
         emit(f"  ➜ Theme    : {composition_prefs.theme}")
         emit(f"  ➜ Seed     : {cfg.get('seed', 'auto')}")
@@ -333,6 +335,24 @@ class WallpaperService:
             prefs = apply_composition_overrides(prefs, updates)
         return prefs
 
+    def _detected_display_size(self, backend) -> tuple[int, int] | None:
+        """Native size of the primary display, or None when it can't be read.
+
+        Generated wallpapers match the screen by default; the configured
+        ``resolution`` is only the fallback for headless or unsupported setups.
+        """
+        try:
+            display_info, error_code, _message, _capability = (
+                self._resolve_backend_display(backend, None)
+            )
+        except Exception:
+            return None
+        if error_code or display_info is None:
+            return None
+        if display_info.width <= 0 or display_info.height <= 0:
+            return None
+        return (int(display_info.width), int(display_info.height))
+
     def _resolve_backend_display(self, backend, display):
         """Return (display_info, error_code, message, capability).
 
@@ -455,6 +475,12 @@ class WallpaperService:
         native_size: tuple[int, int] | None = None
         if display_info is not None and display_info.width > 0 and display_info.height > 0:
             native_size = (display_info.width, display_info.height)
+        elif (
+            explicit_resolution is None
+            and bg_spec["kind"] in ("generated", "image_provider")
+            and configured_resolution(cfg) is None
+        ):
+            native_size = self._detected_display_size(backend)
 
         # ---------------------------------------------------------- content
         content_document = None
@@ -1043,15 +1069,16 @@ class WallpaperService:
 
         cfg = self._load_config()
         prefs = CompositionPreferences.from_config(cfg)
-        resolution = cfg.get("resolution", {}) or {}
+        fixed_resolution = configured_resolution(cfg)
         bg_prefs = cfg.get("background", {}) if isinstance(cfg.get("background"), Mapping) else {}
         automation = cfg.get("automation", {}) if isinstance(cfg.get("automation"), Mapping) else {}
         result = {
             "composition": prefs.to_dict(),
-            "resolution": {
-                "width": int(resolution.get("width", 1920) or 1920),
-                "height": int(resolution.get("height", 1080) or 1080),
-            },
+            "resolution": (
+                {"width": fixed_resolution[0], "height": fixed_resolution[1]}
+                if fixed_resolution
+                else "auto"
+            ),
             "background": dict(bg_prefs) or {"kind": "generated"},
             "automation": {
                 "enabled": bool(automation.get("enabled", False)),
@@ -1129,7 +1156,9 @@ class WallpaperService:
         check_composition_fields(composition_updates)
 
         resolution_update = raw_updates.get("resolution")
-        if resolution_update is not None:
+        if isinstance(resolution_update, str) and resolution_update.strip().lower() == "auto":
+            resolution_update = "auto"
+        elif resolution_update is not None:
             resolution_update = normalize_resolution(resolution_update)
         background_update = raw_updates.get("background")
         if background_update is not None:
@@ -1144,7 +1173,9 @@ class WallpaperService:
                     composition, composition_updates
                 )
                 CompositionPreferences.from_config(cfg)
-            if resolution_update is not None:
+            if resolution_update == "auto":
+                cfg["resolution"] = "auto"
+            elif resolution_update is not None:
                 current = cfg.get("resolution")
                 if not isinstance(current, dict):
                     current = {}

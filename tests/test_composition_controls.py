@@ -542,3 +542,80 @@ class TestBackgroundPatternList(unittest.TestCase):
         listed = {name.strip() for name in server.BACKGROUND_PATTERNS.split(",")}
         registered = set(list_registered_providers()["image"]) - {"ai"}
         self.assertEqual(listed, registered)
+
+
+class TestAutoResolution(unittest.TestCase):
+    def _backend(self):
+        from src.desktop.models import DisplayInfo
+
+        return FakeBackend(displays=[
+            DisplayInfo(id="WIDE", index=0, name="WIDE", width=640, height=268, primary=True)
+        ])
+
+    def test_auto_renders_generated_backgrounds_at_the_display_size(self):
+        with isolated_xdg() as (_, values):
+            write_config(values, dict(BASE_CONFIG, resolution="auto"))
+            service = WallpaperService(backend=self._backend())
+            created = service.create_wallpaper(transient_content={"items": ["Sharp"]})
+            self.assertEqual((created.width, created.height), (640, 268))
+            generated = service.generate(preview=True, log=False)
+            self.assertEqual(Image.open(generated.path).size, (640, 268))
+            self.assertEqual(service.get_wallpaper_preferences()["resolution"], "auto")
+
+    def test_fixed_resolution_and_per_call_resolution_win_over_detection(self):
+        with isolated_xdg() as (_, values):
+            write_config(values, BASE_CONFIG)
+            service = WallpaperService(backend=self._backend())
+            created = service.create_wallpaper(transient_content={"items": ["Fixed"]})
+            self.assertEqual((created.width, created.height), (480, 270))
+            explicit = service.create_wallpaper(
+                transient_content={"items": ["Call"]}, resolution={"width": 320, "height": 180}
+            )
+            self.assertEqual((explicit.width, explicit.height), (320, 180))
+
+    def test_auto_falls_back_to_1080p_without_a_backend(self):
+        with isolated_xdg() as (_, values):
+            write_config(values, dict(BASE_CONFIG, resolution="auto"))
+            service = WallpaperService(backend=FakeBackend(capabilities={"display_info": False}))
+            created = service.create_wallpaper(transient_content={"items": ["Headless"]})
+            self.assertEqual((created.width, created.height), (1920, 1080))
+
+    def test_resolution_preference_accepts_auto_and_fixed_sizes(self):
+        with isolated_xdg() as (_, values):
+            write_config(values, BASE_CONFIG)
+            service = WallpaperService(backend=FakeBackend())
+            self.assertEqual(service.set_wallpaper_preferences({"resolution": "auto"})["resolution"], "auto")
+            self.assertEqual(read_config(values)["resolution"], "auto")
+            fixed = service.set_wallpaper_preferences({"resolution": "2560x1440"})["resolution"]
+            self.assertEqual(fixed, {"width": 2560, "height": 1440})
+
+
+class TestBackgroundQuality(unittest.TestCase):
+    def test_grain_keeps_brightness_and_vignette_keeps_the_centre(self):
+        import numpy as np
+        from src.renderer import apply_grain, apply_vignette
+
+        base = Image.new("RGB", (400, 200), (60, 40, 160))
+        grained = np.asarray(apply_grain(base, seed=2**80 + 7), dtype=np.float32)
+        self.assertLess(abs(grained.mean(axis=(0, 1)) - np.array([60, 40, 160])).max(), 0.5)
+        self.assertGreater(grained.std(), 1.0)
+        vignetted = apply_vignette(base)
+        self.assertEqual(vignetted.getpixel((200, 100)), (60, 40, 160))
+        self.assertLess(sum(vignetted.getpixel((0, 0))), sum((60, 40, 160)))
+
+    def test_voronoi_renders_crisp_cells_at_full_resolution(self):
+        import numpy as np
+        from src.providers.images.voronoi import VoronoiImageProvider
+
+        env = {"palette": {"background": "#101020", "accent": "#3040e0",
+                           "secondary": "#8020a0", "highlight": "#ffffff"}}
+        provider = VoronoiImageProvider({})
+        image = provider.generate(5, env, {}, 800, 450)
+        self.assertEqual(image.size, (800, 450))
+        self.assertEqual(image.tobytes(), provider.generate(5, env, {}, 800, 450).tobytes())
+        # Cell interiors are flat-shaded at full resolution: most neighbouring
+        # pixels differ by only a level or two, while borders stay sharp.
+        pixels = np.asarray(image, dtype=np.int16)
+        step = np.abs(np.diff(pixels, axis=1)).max(axis=2)
+        self.assertGreater((step <= 2).mean(), 0.9)
+        self.assertGreater(step.max(), 40)

@@ -1093,7 +1093,13 @@ def create_server(
         ] = None,
         resolution: Annotated[
             dict[str, int] | str | None,
-            Field(description="Default resolution as {width,height} or 'WxH'"),
+            Field(
+                description=(
+                    "Default resolution for generated backgrounds: 'auto' "
+                    "(match the primary display, the default), {width,height} "
+                    "or 'WxH' for a fixed size"
+                )
+            ),
         ] = None,
         background: Annotated[
             dict[str, Any] | None,
@@ -1146,7 +1152,10 @@ def create_server(
             merged, "updates", max_bytes=MAX_PREFERENCES_BYTES
         )
         # Normalize resolution at the boundary for clear structured errors.
-        if "resolution" in merged:
+        if "resolution" in merged and not (
+            isinstance(merged["resolution"], str)
+            and merged["resolution"].strip().lower() == "auto"
+        ):
             parsed = _request_resolution(merged["resolution"], None, None)
             merged["resolution"] = parsed
         if "background" in merged:

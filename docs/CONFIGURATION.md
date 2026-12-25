@@ -84,13 +84,30 @@ its valid values and each preset's defaults.
 ## Resolution
 
 ```json
-"resolution": {
-  "width": 1920,
-  "height": 1080
-}
+"resolution": "auto"
 ```
 
-Set via CLI: `genwal config set resolution.width 2560`
+`"auto"` (the default) renders generated backgrounds at the primary display's
+native size, for example 3440x1440 on an ultrawide, so the desktop never
+upscales a smaller image. When the display size can't be detected (no
+supported desktop), Gen-Wal falls back to 1920x1080.
+
+A fixed size is always honored instead:
+
+```json
+"resolution": {"width": 2560, "height": 1440}
+```
+
+```bash
+genwal config set resolution auto        # match the display
+genwal config set resolution 2560x1440   # fixed size
+```
+
+A `resolution` or `display` passed to an MCP call takes precedence for that
+request. User image files and the
+current desktop background keep their own size. Configs created before 2.1
+contain a fixed `1920x1080`; switch them to `auto` for sharp output on larger
+displays.
 
 ---
 

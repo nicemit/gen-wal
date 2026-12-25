@@ -1,12 +1,12 @@
-# Wallpaper Service and Desktop Backends (Phases 1, 4 & 5)
+# Wallpaper Service and Desktop Backends
 
-Phase 1 extracts wallpaper generation/application into application services
-shared by the CLI and the MCP server, and adds a general-purpose desktop
-backend boundary. Gen-Wal targets Linux desktops in general: each desktop
-integration is a backend implementing the same interface and declaring its
-own capabilities. Phase 4 adds the wallpaper catalog, background-source
-resolution, current-background composition/restoration, scheduled
-auto-composition, and the optional MCP server.
+Wallpaper generation, cataloging, application and restoration live in
+application services shared by the CLI and the MCP server, behind a
+general-purpose desktop backend boundary. Each desktop integration is a backend
+implementing the same interface and declaring its own capabilities; KDE Plasma
+and GNOME backends are included. The same services provide the wallpaper
+catalog, background-source resolution, current-background composition,
+background-only refresh and scheduled auto-composition.
 
 ## Layers
 
@@ -105,8 +105,12 @@ results).
 
 ## Generation vs. application
 
-- `WallpaperService.generate(preview=False/True)` and `preview()` only create
-  an image. They never read or write desktop wallpaper state.
+- `WallpaperService.generate(preview=False/True)`, `preview()`,
+  `create_wallpaper()`, `preview_wallpaper()`, `compose_current_wallpaper()`
+  and `refresh_wallpaper()` only create and catalog an image. They never write
+  desktop wallpaper state.
+- `apply_wallpaper(wallpaper_id)` applies an existing catalog image without
+  regenerating it and marks the catalog entry as applied.
 - `apply_file()` reads the active wallpaper snapshot, records it as the
   previous wallpaper, applies Gen-Wal's image, and persists state.
 - If Gen-Wal applies another image while its own wallpaper is still active,
@@ -165,7 +169,7 @@ Stored at `${XDG_STATE_HOME:-~/.local/state}/genwal/state.json`, mode `0600`:
     "example:display-1": {
       "backend": "example",
       "display": { "id": "display-1", "index": 0, "name": "display-1", "width": 3440, "height": 1440, "...": "..." },
-      "current": { "path": "/abs/genwal/wallpaper.jpg", "applied_at": "..." },
+      "current": { "path": "/abs/genwal/wallpaper.jpg", "applied_at": "...", "wallpaper_id": "wp_0123456789abcdef" },
       "previous": {
         "snapshot": { "backend": "example", "...": "complete backend snapshot" },
         "captured_at": "...",
@@ -196,7 +200,7 @@ Existing configs do not need changes.
   and never applies. Structured JSON errors are returned with `--json`; errors
   exit non-zero.
 
-## Content and composition integration (Phases 2–3)
+## Content and composition integration
 
 Generation now consults `CompositionPreferences` from config. When
 `content.sources` is configured, `WallpaperService.generate()` resolves items
@@ -209,7 +213,7 @@ the minimal preset by default. `GenerationResult` exposes `preset` and
 `composition` metadata alongside the compatible `quote`/`layout` fields.
 See [CONTENT.md](CONTENT.md) and [COMPOSITION.md](COMPOSITION.md).
 
-## Phase 4: catalog, background sources and current-background composition
+## Catalog, background sources and current-background composition
 
 ### Wallpaper catalog
 
@@ -318,7 +322,7 @@ tracked wallpaper is still active; the original plugin identity and full
 parameters are restored. External changes are left alone
 (`reason: "wallpaper_changed"`), and missing state is a safe no-op.
 
-### Background-only refresh (Phase 5)
+### Background-only refresh
 
 `WallpaperService.refresh_wallpaper(wallpaper_id, *, background=None, display=None, reason="manual")`
 recomposes an existing catalog entry's **exact saved content snapshot** over a
@@ -364,8 +368,9 @@ Refresh behavior:
 
 The service is exposed through the thin CLI command `genwal refresh` and the
 MCP tool `refresh_wallpaper`; neither applies the refreshed wallpaper
-automatically. Content-plan migration for pre-Phase-5 catalog entries is not
-implemented.
+automatically. Catalog entries created before content plans were introduced
+cannot be refreshed (`content_plan_unavailable`); there is no migration for
+them.
 
 ### Automation, MCP and preferences
 

@@ -1,19 +1,32 @@
-# Gen-Wal MCP Server (Phase 4)
+# Gen-Wal MCP Server
 
 Gen-Wal can expose its wallpaper and content services to AI agents through the
 official Python MCP SDK (`mcp>=2,<3`). The server is a thin, local stdio
 process: it validates transport-level input limits, delegates to
 `WallpaperService` and `ContentService`, and returns structured JSON results.
+It provides **19 tools** (12 wallpaper tools and 7 content tools) and **2
+resource templates**.
+
+The MCP server and the CLI share the same catalog and services. A wallpaper
+created with `genwal run` or `genwal preview` has a catalog ID that works with
+every MCP tool, and IDs created through MCP work with `genwal refresh`.
 
 MCP support is **optional**. Base Gen-Wal installs, the CLI, and all existing
 tests work without the `mcp` package.
 
 ## Install
 
+The one-line installer puts Gen-Wal in `~/.gen-wal` with its own virtual
+environment. Install the SDK into that environment:
+
+```bash
+~/.gen-wal/venv/bin/pip install -r ~/.gen-wal/requirements-mcp.txt
+```
+
+From a source checkout with an activated virtual environment:
+
 ```bash
 pip install -r requirements-mcp.txt     # installs mcp>=2,<3
-# or
-pip install 'mcp>=2,<3'
 ```
 
 Run the server over stdio:
@@ -43,8 +56,10 @@ Add a local MCP server entry to your OpenCode config (`opencode.json`):
 }
 ```
 
-If Gen-Wal and its MCP dependency live in a virtual environment, point
-`command` at that environment's `genwal` or Python executable.
+The `genwal` command installed to `~/.local/bin` already runs Gen-Wal with
+`~/.gen-wal/venv`. If your MCP client does not inherit a `PATH` that includes
+`~/.local/bin`, use the absolute path (for example
+`["/home/you/.local/bin/genwal", "mcp"]`).
 
 ### Other MCP clients
 
@@ -116,7 +131,7 @@ example:
 | `set_content_done` | Set the display-only `done` flag on a local content item. |
 | `list_content_sources` | List configured content sources and registered providers (read-only; provider option values are not exposed). |
 
-Content tools reuse the Phase 2 content models, validation, provider registry,
+Content tools reuse the same content models, validation, provider registry,
 and atomic locked local store. `done` is display-only; there are no task
 management features.
 

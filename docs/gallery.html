@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gen-Wal: Gallery & Marketplace</title>
+    <title>Gen-Wal: Themes &amp; Configs</title>
+    <link rel="canonical" href="https://gen-wal.carboralabs.com/gallery.html">
     <link rel="icon" type="image/svg+xml" href="logo.svg?v=1">
 
     <!-- Fonts -->
@@ -76,7 +77,7 @@
 
         <!-- Header -->
         <header class="text-center mb-16 space-y-4">
-            <h1 class="text-4xl md:text-5xl font-bold font-orbitron text-white tracking-tight">Gallery & Marketplace</h1>
+            <h1 class="text-4xl md:text-5xl font-bold font-orbitron text-white tracking-tight">Themes &amp; Configs</h1>
             <div class="text-neutral-400 max-w-2xl mx-auto font-light text-sm md:text-base border border-neutral-800 bg-neutral-950/50 p-5 rounded-xl space-y-2 text-left shadow-lg">
                 <p class="font-bold text-neutral-200">💡 2-Step Setup:</p>
                 <ol class="list-decimal pl-5 space-y-1 text-neutral-300 text-sm">
@@ -337,7 +338,6 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
         <div id="content-configs" class="hidden space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-24">
 
-                <!-- Config 1: Local / No API -->
                 <div class="p-8 rounded-xl border border-neutral-800 bg-neutral-900/50 flex flex-col justify-between shadow-xl">
                     <textarea id="config-local" class="hidden">{
   "theme": "minimal",
@@ -347,26 +347,33 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
     "width": 1920,
     "height": 1080
   },
+  "composition": {
+    "preset": "minimal",
+    "show_title": true,
+    "include_done": false
+  },
+  "content": {
+    "sources": [
+      { "provider": "local_json", "enabled": true }
+    ]
+  },
   "palette_provider": "system_theme",
-  "image_provider": "mesh",
-  "quote_provider": "csv"
+  "image_provider": "mesh"
 }</textarea>
                     <div>
                         <h2 class="text-2xl font-bold text-emerald-400 font-orbitron mb-2">Pure Local</h2>
-                        <p class="text-emerald-700 text-sm mb-4 font-mono">No network required. Fast mesh vectors.</p>
-                        
-                        <pre class="bg-neutral-950 border border-neutral-800 rounded-lg p-4 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap overflow-y-auto h-56 mb-6 leading-relaxed">{
-  "layout": "minimal",
-  "seed": "auto",
-  "resolution": {"width": 1920, "height": 1080},
-  "palette_provider": "system_theme",
-  "image_provider": "mesh",
-  "quote_provider": "csv"
-}</pre>
+                        <p class="text-emerald-600 text-sm mb-4 font-mono">Your goals over a procedural background. No network.</p>
+
+                        <pre class="bg-neutral-950 border border-neutral-800 rounded-lg p-4 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap overflow-y-auto h-56 mb-6 leading-relaxed">"composition": { "preset": "minimal" },
+"content": {
+  "sources": [{ "provider": "local_json" }]
+},
+"palette_provider": "system_theme",
+"image_provider": "mesh"</pre>
                         <ul class="text-neutral-500 text-xs mb-4 space-y-1 list-disc pl-4">
-                            <li><strong>Zero Network</strong>: Generates directly via CPU mathematics.</li>
-                            <li><strong>Fast Rendering</strong>: No API delay or timeouts.</li>
-                            <li><strong>Safe Precedences</strong>: Looks up locally stored theme colors.</li>
+                            <li><strong>Zero network</strong>: backgrounds are generated on your CPU.</li>
+                            <li><strong>Your goals</strong>: content comes from <code>genwal content add</code>.</li>
+                            <li><strong>Minimal preset</strong>: quiet, readable typography.</li>
                         </ul>
                     </div>
                     <button onclick="copyCmd(document.getElementById('config-local').value)" class="w-full bg-accent hover:bg-blue-600 text-white font-mono text-xs py-2.5 rounded-md transition-colors border border-blue-700 font-semibold shadow-md">
@@ -374,36 +381,47 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
                     </button>
                 </div>
 
-                <!-- Config 2: AI Hybrid (OpenRouter) -->
                 <div class="p-8 rounded-xl border border-neutral-800 bg-neutral-900/50 flex flex-col justify-between shadow-xl">
                     <textarea id="config-openrouter" class="hidden">{
-  "theme": "futuristic",
-  "layout": "standard",
+  "theme": "stoic",
+  "layout": "centered",
   "seed": "auto",
   "resolution": {
     "width": 1920,
     "height": 1080
   },
+  "composition": {
+    "preset": "photography"
+  },
+  "content": {
+    "sources": [
+      { "provider": "local_json", "enabled": true }
+    ]
+  },
   "palette_provider": "system_theme",
   "image_provider": "ai",
-  "quote_provider": "ai",
-  "ai": { "backend": "openrouter", "model": "google/gemma-4-31b-it:free", "image_model": "bytedance-seed/seedream-5-0-flash" }
+  "ai": {
+    "backend": "openrouter",
+    "api_key": "YOUR_OPENROUTER_API_KEY",
+    "model": "google/gemma-4-31b-it:free",
+    "image_model": "bytedance-seed/seedream-5-0-flash"
+  }
 }</textarea>
                     <div>
-                        <h2 class="text-2xl font-bold text-purple-400 font-orbitron mb-2">AI Hybrid</h2>
-                        <p class="text-purple-600 text-sm mb-4 font-mono">OpenRouter generator. One key for text and images.</p>
-                        
-                        <pre class="bg-neutral-950 border border-neutral-800 rounded-lg p-4 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap overflow-y-auto h-56 mb-6 leading-relaxed">{
-  "layout": "standard",
-  "seed": "auto",
-  "palette_provider": "system_theme",
-  "image_provider": "ai",
-  "quote_provider": "ai"
+                        <h2 class="text-2xl font-bold text-purple-400 font-orbitron mb-2">AI Backgrounds</h2>
+                        <p class="text-purple-600 text-sm mb-4 font-mono">OpenRouter generates the background image only.</p>
+
+                        <pre class="bg-neutral-950 border border-neutral-800 rounded-lg p-4 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap overflow-y-auto h-56 mb-6 leading-relaxed">"composition": { "preset": "photography" },
+"image_provider": "ai",
+"ai": {
+  "backend": "openrouter",
+  "api_key": "YOUR_OPENROUTER_API_KEY",
+  "image_model": "bytedance-seed/seedream-5-0-flash"
 }</pre>
                         <ul class="text-neutral-500 text-xs mb-4 space-y-1 list-disc pl-4">
-                            <li><strong>Dynamic AI</strong>: Pulls assets on render via HTTP requests.</li>
-                            <li><strong>One Key</strong>: A single OpenRouter API key covers text and images.</li>
-                            <li><strong>Fallback safe</strong>: Mix and match with local fallback streams.</li>
+                            <li><strong>Background only</strong>: your goals are never sent to the model.</li>
+                            <li><strong>Exact text</strong>: all text is still rendered locally with Pillow.</li>
+                            <li><strong>Fallback safe</strong>: a failed request falls back to the local mesh provider.</li>
                         </ul>
                     </div>
                     <button onclick="copyCmd(document.getElementById('config-openrouter').value)" class="w-full bg-accent hover:bg-blue-600 text-white font-mono text-xs py-2.5 rounded-md transition-colors border border-blue-700 font-semibold shadow-md">
@@ -411,37 +429,43 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
                     </button>
                 </div>
 
-                <!-- Config 3: Power User (OpenAI) -->
                 <div class="p-8 rounded-xl border border-neutral-800 bg-neutral-900/50 flex flex-col justify-between shadow-xl">
                     <textarea id="config-llm" class="hidden">{
-  "theme": "custom",
-  "image_provider": "openai",
-  "quote_provider": "openai",
-  "providers": {
-    "openai": {
-       "api_key": "YOUR_OPENAI_KEY_HERE",
-       "model": "dall-e-3"
-    }
+  "theme": "terminal",
+  "layout": "minimal",
+  "seed": "auto",
+  "composition": {
+    "preset": "futuristic"
+  },
+  "content": {
+    "sources": [
+      { "provider": "local_json", "enabled": true }
+    ]
+  },
+  "palette_provider": "system_theme",
+  "image_provider": "ai",
+  "ai": {
+    "backend": "openai_compatible",
+    "base_url": "http://localhost:1234/v1",
+    "api_key": "sk-no-key-needed",
+    "model": "your-image-model"
   }
 }</textarea>
                     <div>
-                        <h2 class="text-2xl font-bold text-blue-400 font-orbitron mb-2">Power User</h2>
-                        <p class="text-blue-600 text-sm mb-4 font-mono">OpenAI / Local LLM overrides. Keys needed.</p>
-                        
-                        <pre class="bg-neutral-950 border border-neutral-800 rounded-lg p-4 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap overflow-y-auto h-56 mb-6 leading-relaxed">{
-  "image_provider": "openai",
-  "quote_provider": "ollama",
-  "providers": {
-    "openai": {
-       "api_key": "YOUR_OPENAI_KEY",
-       "model": "dall-e-3"
-    }
-  }
+                        <h2 class="text-2xl font-bold text-blue-400 font-orbitron mb-2">Local Image Server</h2>
+                        <p class="text-blue-600 text-sm mb-4 font-mono">Any OpenAI-compatible image endpoint.</p>
+
+                        <pre class="bg-neutral-950 border border-neutral-800 rounded-lg p-4 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap overflow-y-auto h-56 mb-6 leading-relaxed">"composition": { "preset": "futuristic" },
+"image_provider": "ai",
+"ai": {
+  "backend": "openai_compatible",
+  "base_url": "http://localhost:1234/v1",
+  "model": "your-image-model"
 }</pre>
                         <ul class="text-neutral-500 text-xs mb-4 space-y-1 list-disc pl-4">
-                            <li><strong>Absolute Precision</strong>: Authenticates absolute prompt templates directly.</li>
-                            <li><strong>Mix & Match</strong>: Sets `openai` image combined with `ollama` local quote.</li>
-                            <li><strong>Advanced overrides</strong>: Expandable dictionary sets up model parameters.</li>
+                            <li><strong>Self-hosted</strong>: point <code>base_url</code> at your own image server.</li>
+                            <li><strong>Model required</strong>: the server must expose an image-generation model.</li>
+                            <li><strong>Futuristic preset</strong>: monospace, terminal-inspired composition.</li>
                         </ul>
                     </div>
                     <button onclick="copyCmd(document.getElementById('config-llm').value)" class="w-full bg-accent hover:bg-blue-600 text-white font-mono text-xs py-2.5 rounded-md transition-colors border border-blue-700 font-semibold shadow-md">

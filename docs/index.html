@@ -4,7 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gen-Wal: Environment Designs the Mind</title>
+    <title>Gen-Wal: Your goals, on your desktop</title>
+    <meta name="description"
+        content="Gen-Wal is a Linux desktop wallpaper composition system that keeps your goals, reminders and intentions visible through your desktop wallpaper. KDE Plasma and GNOME, CLI and MCP.">
+    <link rel="canonical" href="https://gen-wal.carboralabs.com/">
+    <meta property="og:title" content="Gen-Wal: Your goals, on your desktop">
+    <meta property="og:description"
+        content="A Linux desktop wallpaper composition system that keeps your goals, reminders and intentions visible.">
+    <meta property="og:url" content="https://gen-wal.carboralabs.com/">
+    <meta property="og:image" content="https://gen-wal.carboralabs.com/examples/presets/editorial.jpg">
     <link rel="icon" type="image/svg+xml" href="logo.svg?v=1">
 
     <!-- Google Fonts: Inter & Orbitron -->
@@ -13,8 +21,6 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Orbitron:wght@400;700;900&display=swap"
         rel="stylesheet">
-
-
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -45,15 +51,6 @@
             color: #e5e5e5;
         }
 
-        /* Gradient Text */
-        .text-gradient {
-            background: linear-gradient(to right, #ffffff, #888888);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        /* Toast Animation */
         .toast {
             visibility: hidden;
             opacity: 0;
@@ -67,7 +64,6 @@
             bottom: 50px;
         }
 
-        /* Minimal Entry Animation */
         @keyframes fadeInUp {
             from {
                 opacity: 0;
@@ -83,30 +79,12 @@
         .animate-fade-in-up {
             animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
             opacity: 0;
-            /* Start hidden */
         }
 
-        /* Stagger Delays */
-        .delay-100 {
-            animation-delay: 0.1s;
-        }
+        .delay-100 { animation-delay: 0.1s; }
+        .delay-200 { animation-delay: 0.2s; }
+        .delay-300 { animation-delay: 0.3s; }
 
-        .delay-200 {
-            animation-delay: 0.2s;
-        }
-
-        .delay-300 {
-            animation-delay: 0.3s;
-        }
-
-        .delay-400 {
-            animation-delay: 0.4s;
-        }
-
-
-
-        /* Slow Breathe Animation for Background */
-        /* Pulsing Wavy Background */
         .wavy-background {
             background:
                 radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
@@ -117,28 +95,9 @@
         }
 
         @keyframes wavePulse {
-            0% {
-                background-position: 0% 50%;
-                opacity: 0.8;
-            }
-
-            50% {
-                background-position: 100% 50%;
-                opacity: 1;
-            }
-
-            100% {
-                background-position: 50% 50%;
-                opacity: 0.8;
-            }
-        }
-
-        .animate-bounce-slow {
-            animation: bounce 3s infinite;
-        }
-
-        .text-glow {
-            text-shadow: 0 0 40px rgba(255, 255, 255, 0.3);
+            0% { background-position: 0% 50%; opacity: 0.8; }
+            50% { background-position: 100% 50%; opacity: 1; }
+            100% { background-position: 50% 50%; opacity: 0.8; }
         }
     </style>
 </head>
@@ -146,14 +105,12 @@
 <body
     class="relative flex flex-col min-h-screen items-center justify-center p-4 md:p-8 text-center antialiased selection:bg-accent selection:text-white overflow-x-hidden">
 
-    <!-- Wavy Background -->
     <div class="fixed inset-0 z-0 wavy-background pointer-events-none"></div>
 
     <div class="relative z-10 w-full max-w-7xl my-auto p-4 md:p-8">
 
-        <!-- Hero Section: Centered Layout -->
-        <div class="flex flex-col items-center justify-center mb-12 lg:mb-24 mt-4 lg:mt-12 w-full">
-            <!-- Content -->
+        <!-- Hero -->
+        <div class="flex flex-col items-center justify-center mb-16 lg:mb-24 mt-4 lg:mt-12 w-full">
             <div class="space-y-6 md:space-y-8 text-center animate-fade-in-up flex flex-col items-center max-w-4xl mx-auto w-full">
                 <header class="space-y-6 md:space-y-8 flex flex-col items-center w-full">
                     <div class="flex items-center justify-center gap-4 md:gap-6">
@@ -164,23 +121,20 @@
                         </h1>
                     </div>
 
-                    <!-- Dynamic Tagline Slider -->
                     <div class="min-h-[140px] flex flex-col justify-center">
                         <p id="hero-title"
                             class="text-3xl sm:text-4xl md:text-5xl font-light text-neutral-200 leading-relaxed max-w-2xl mx-auto transition-opacity duration-500 opacity-0 font-orbitron">
-                            <!-- content loaded via js -->
                         </p>
                         <p id="hero-subtitle"
                             class="text-base md:text-lg text-neutral-500 font-mono pt-4 transition-opacity duration-500 delay-200 opacity-0">
-                            <!-- content loaded via js -->
                         </p>
                     </div>
 
-                    <!-- Grounding Paragraph -->
-                    <div class="pt-6 max-w-2xl mx-auto text-neutral-400 font-light text-base md:text-lg leading-relaxed px-4">
+                    <div class="pt-2 max-w-2xl mx-auto text-neutral-400 font-light text-base md:text-lg leading-relaxed px-4">
                         <p>
-                            A small experiment born from curiosity. Runs once a day to generate a new desktop wallpaper.
-                            Uses minimal text and visual context. Designed to be subtle and ignorable.
+                            A Linux desktop wallpaper composition system that keeps your goals, reminders and
+                            intentions visible through your desktop wallpaper. Nothing to click, nothing to dismiss,
+                            and your original wallpaper can always be restored.
                         </p>
                     </div>
 
@@ -188,7 +142,7 @@
                     <div class="w-full max-w-3xl mx-auto px-4 mt-8 animate-fade-in-up delay-100">
                         <div onclick="copyCommand()"
                             class="group relative flex items-center justify-between gap-4 rounded-lg border border-neutral-800 bg-card px-6 sm:px-8 py-5 sm:py-6 font-mono text-sm sm:text-base md:text-lg lg:text-xl transition-colors hover:border-neutral-700 cursor-pointer shadow-lg w-full">
-                            <code class="text-accent break-all text-left">curl -sL https://gen-wal.laptopserver.dev/install | bash</code>
+                            <code id="install-command" class="text-accent break-all text-left">curl -fsSL https://gen-wal.carboralabs.com/install | bash</code>
                             <button
                                 class="shrink-0 rounded bg-white/5 px-4 sm:px-6 py-2 sm:py-3 text-sm font-medium text-muted transition-colors hover:bg-white/10 hover:text-white border border-white/10 group-hover:border-white/20">
                                 Copy
@@ -197,332 +151,299 @@
 
                         <div class="mt-6 flex flex-col items-center text-sm md:text-base font-mono space-y-4">
                             <p class="text-neutral-500 text-center">
-                                Runs locally by default. Optional AI providers can be enabled.
+                                KDE Plasma &amp; GNOME. Runs locally; AI backgrounds are optional.
                             </p>
-                            <div class="flex gap-4 justify-center mt-4">
+                            <div class="flex flex-wrap gap-4 justify-center mt-4">
                                 <a href="documentation.html" class="bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-300 font-medium px-6 py-3 rounded-lg text-sm shadow-md transition-all hover:scale-105">
-                                    📖 View Config Docs
+                                    📖 Documentation
                                 </a>
                                 <a href="gallery.html" class="bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-300 font-medium px-6 py-3 rounded-lg text-sm shadow-md transition-all hover:scale-105">
-                                    🎨 Theme Gallery
+                                    🎨 Themes &amp; Configs
+                                </a>
+                                <a href="https://github.com/nicemit/gen-wal" target="_blank" class="bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-300 font-medium px-6 py-3 rounded-lg text-sm shadow-md transition-all hover:scale-105">
+                                    ⌥ GitHub
                                 </a>
                             </div>
                         </div>
                     </div>
                 </header>
 
-                <!-- Dynamic Slider Moved Up -->
-
                 <script>
                     const heroTexts = [
-                        {
-                            title: "You already look at your desktop all day.",
-                            subtitle: "What if it worked for you?"
-                        },
-                        {
-                            title: "Nothing to click.",
-                            subtitle: "Nothing to check."
-                        },
-                        {
-                            title: "An experiment in ambient focus.",
-                            subtitle: "One small change, once a day."
-                        },
-
-                        {
-                            title: "Motivation apps scream.",
-                            subtitle: "This one whispers."
-                        },
-                        {
-                            title: "Your environment is already teaching you.",
-                            subtitle: "You just haven’t been listening."
-                        },
-                        {
-                            title: "Attention follows what surrounds it.",
-                            subtitle: "Change the surroundings."
-                        },
-                        {
-                            title: "I wondered if subtle cues work better than reminders.",
-                            subtitle: "So I tried it."
-                        },
-                        {
-                            title: "What you see every day matters.",
-                            subtitle: "Even if you don’t notice it."
-                        }
+                        { title: "You already look at your desktop all day.", subtitle: "Let it show what you decided matters." },
+                        { title: "Nothing to click.", subtitle: "Nothing to check." },
+                        { title: "Your goals, in plain sight.", subtitle: "Rendered exactly, never hallucinated." },
+                        { title: "Motivation apps scream.", subtitle: "This one whispers." },
+                        { title: "Attention follows what surrounds it.", subtitle: "Change the surroundings." },
+                        { title: "Keep your wallpaper.", subtitle: "Add your intentions on top." },
+                        { title: "What you see every day matters.", subtitle: "Even if you don’t notice it." }
                     ];
-
-                    const randomIndex = Math.floor(Math.random() * heroTexts.length);
-                    const selectedText = heroTexts[randomIndex];
-
+                    const selectedText = heroTexts[Math.floor(Math.random() * heroTexts.length)];
                     const titleEl = document.getElementById('hero-title');
                     const subtitleEl = document.getElementById('hero-subtitle');
-
                     titleEl.innerText = selectedText.title;
                     subtitleEl.innerText = selectedText.subtitle;
-
-                    // Fade in trigger
                     requestAnimationFrame(() => {
                         titleEl.classList.remove('opacity-0');
                         subtitleEl.classList.remove('opacity-0');
                     });
                 </script>
-
-                <!-- Grounding Paragraph Moved Up -->
             </div>
         </div>
 
-        <!-- Examples Section -->
-        <div class="pt-8 pb-12 md:pb-24 animate-fade-in-up delay-[200ms] w-full">
-            <h2 class="text-3xl md:text-4xl font-bold mb-6 font-orbitron text-center text-neutral-300">
-                Examples
+        <!-- Presets -->
+        <section class="pt-8 pb-16 md:pb-24 animate-fade-in-up delay-200 w-full">
+            <h2 class="text-3xl md:text-4xl font-bold mb-4 font-orbitron text-center text-neutral-300">
+                Five Composition Presets
             </h2>
-            <div id="examples-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 max-w-7xl mx-auto px-4 mt-12 w-full">
-                <!-- Populated via JavaScript -->
-            </div>
-            
+            <p class="text-center text-neutral-500 max-w-2xl mx-auto mb-12 font-light text-lg">
+                The same goals, five design systems. Adaptive layout, typography that scales with your display,
+                safe areas for icons, docks and panels, and automatic contrast over any background.
+            </p>
+            <div id="presets-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 max-w-7xl mx-auto px-4 w-full"></div>
+            <p class="text-center text-xs text-neutral-600 mt-6 font-mono">
+                Real output from the composition engine. All text is rendered locally with Pillow.
+            </p>
             <script>
-                const providers = ["mesh", "flow", "voronoi", "reaction", "waves", "aurora", "gradient", "noise", "ribbons", "ai"];
-                const grid = document.getElementById('examples-grid');
-                grid.innerHTML = providers.map(p => `
+                const presets = [
+                    ["minimal", "Minimal"],
+                    ["editorial", "Editorial"],
+                    ["artistic", "Artistic"],
+                    ["futuristic", "Futuristic"],
+                    ["photography", "Photography"],
+                ];
+                document.getElementById('presets-grid').innerHTML = presets.map(([file, label]) => `
+                    <a href="examples/presets/${file}.jpg" target="_blank" class="flex flex-col gap-3 group">
+                        <img src="examples/presets/${file}.jpg" alt="${label} preset" loading="lazy"
+                            class="w-full aspect-[16/9] object-cover rounded-xl border border-neutral-800 shadow-lg group-hover:border-neutral-600 transition-colors">
+                        <span class="text-xs text-neutral-500 font-mono text-center uppercase tracking-widest">${label}</span>
+                    </a>
+                `).join('');
+            </script>
+        </section>
+
+        <!-- Features -->
+        <section class="pb-16 md:pb-24 w-full">
+            <h2 class="text-3xl md:text-4xl font-bold mb-12 font-orbitron text-center text-neutral-300">
+                What It Does
+            </h2>
+            <div id="features-grid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 text-left max-w-7xl mx-auto px-4"></div>
+            <script>
+                const features = [
+                    ["📝", "Generic content documents", "Goals, reminders, intentions, quotes or your own types, with a display-only done flag. Combine several content sources in order."],
+                    ["🖼️", "Any background", "Nine procedural image providers, optional AI backgrounds, a local image file, or the wallpaper you already have."],
+                    ["🎛️", "Five presets", "Minimal, editorial, artistic, futuristic and photography, each with its own typography and layout system."],
+                    ["🔤", "Exact text", "Text is drawn by Pillow, never by an image model. Wording is exact and your content never leaves your machine."],
+                    ["🖥️", "KDE Plasma & GNOME", "Desktop backends with explicit capability detection. Unsupported operations return clear errors, never approximations."],
+                    ["🛡️", "Safe apply & restore", "The complete original wallpaper configuration is captured before applying. genwal unset restores it only while Gen-Wal's wallpaper is still active."],
+                    ["🗂️", "Catalog with stable IDs", "Every wallpaper gets a wp_… ID. Generate, preview and apply are separate steps; applying never regenerates."],
+                    ["🔁", "Background-only refresh", "Re-render a wallpaper's exact saved content, palette, typography and layout over a new background."],
+                    ["⏱️", "Change detection", "An optional systemd user timer notices when you change your wallpaper and recomposes over it after a delay."],
+                    ["🤖", "MCP server", "An optional stdio MCP server gives AI agents 19 tools for wallpapers and content, plus image and metadata resources."],
+                    ["🔗", "One service layer", "The CLI and the MCP server share the same catalog and services, so IDs created in one work in the other."],
+                    ["🔒", "Local-first", "No accounts, analytics or network listener. AI backgrounds are optional and fall back to local generation."],
+                ];
+                document.getElementById('features-grid').innerHTML = features.map(([icon, title, body]) => `
+                    <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-accent/40 transition-colors">
+                        <h3 class="text-xl font-semibold mb-3 text-neutral-200"><span class="mr-2">${icon}</span>${title}</h3>
+                        <p class="text-base text-gray-400 font-light leading-relaxed">${body}</p>
+                    </div>
+                `).join('');
+            </script>
+        </section>
+
+        <!-- How It Works -->
+        <section class="pb-16 md:pb-24 w-full">
+            <h2 class="text-3xl md:text-4xl font-bold mb-12 font-orbitron text-center text-neutral-300">
+                How It Works
+            </h2>
+            <div class="max-w-6xl mx-auto flex flex-col items-center px-4 w-full">
+                <div id="pipeline" class="flex flex-col lg:flex-row items-stretch lg:items-center justify-center text-neutral-400 font-mono text-sm sm:text-base w-full"></div>
+                <p class="text-neutral-500 font-light max-w-3xl mx-auto mt-10 text-base md:text-lg leading-relaxed">
+                    Before applying, Gen-Wal records your desktop's complete wallpaper configuration, including the
+                    wallpaper plugin and its parameters. Composing over your current wallpaper always uses that
+                    original background, never a previous Gen-Wal output.
+                </p>
+            </div>
+            <script>
+                const steps = ["Content Sources", "Background", "Composition", "Catalog (wp_… ID)", "Desktop Backend"];
+                document.getElementById('pipeline').innerHTML = steps.map((step, i) => {
+                    const last = i === steps.length - 1;
+                    const box = last
+                        ? `<div class="bg-neutral-800 border-2 border-neutral-600 px-6 py-4 rounded-lg w-full lg:w-48 text-center text-white shadow-lg my-2 lg:my-0 flex-shrink-0">${step}</div>`
+                        : `<div class="bg-card border border-neutral-800 px-6 py-4 rounded-lg w-full lg:w-48 text-center shadow-lg my-2 lg:my-0 flex-shrink-0">${step}</div>`;
+                    const arrow = last ? "" : `<div class="text-neutral-700 py-2 lg:py-0 lg:px-4 hidden lg:block flex-shrink-0">→</div><div class="text-neutral-700 py-2 lg:hidden text-center flex-shrink-0">↓</div>`;
+                    return box + arrow;
+                }).join('');
+            </script>
+        </section>
+
+        <!-- Desktop Support -->
+        <section class="pb-16 md:pb-24 w-full">
+            <h2 class="text-3xl md:text-4xl font-bold mb-12 font-orbitron text-center text-neutral-300">
+                Desktop Support
+            </h2>
+            <div class="grid gap-6 md:grid-cols-3 text-left max-w-6xl mx-auto px-4">
+                <div class="p-8 rounded-2xl border border-neutral-800 bg-card shadow-lg">
+                    <h3 class="text-2xl font-bold text-blue-400 mb-2 font-orbitron">KDE Plasma</h3>
+                    <p class="text-sm text-emerald-500 font-mono mb-4">Supported</p>
+                    <p class="text-gray-400 font-light leading-relaxed">Plasma's DBus wallpaper API, per-display
+                        wallpapers, and restoration of the original wallpaper plugin with its parameters.</p>
+                </div>
+                <div class="p-8 rounded-2xl border border-neutral-800 bg-card shadow-lg">
+                    <h3 class="text-2xl font-bold text-orange-400 mb-2 font-orbitron">GNOME</h3>
+                    <p class="text-sm text-emerald-500 font-mono mb-4">Supported</p>
+                    <p class="text-gray-400 font-light leading-relaxed">gsettings background integration with
+                        snapshot and restore. GNOME wallpapers are global, so per-display selection is reported as
+                        unsupported.</p>
+                </div>
+                <div class="p-8 rounded-2xl border border-neutral-800 bg-card shadow-lg">
+                    <h3 class="text-2xl font-bold text-neutral-400 mb-2 font-orbitron">Other desktops</h3>
+                    <p class="text-sm text-neutral-500 font-mono mb-4">Not supported yet</p>
+                    <p class="text-gray-400 font-light leading-relaxed">Generation and preview still work. Applying
+                        returns a clear <code class="text-neutral-300">unsupported_desktop</code> error and changes
+                        nothing.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- CLI & MCP -->
+        <section class="pb-16 md:pb-24 max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-2 gap-8 w-full text-left">
+            <div class="flex flex-col">
+                <h2 class="text-3xl font-bold mb-8 font-orbitron text-neutral-300">CLI</h2>
+                <div class="bg-card border border-neutral-800 rounded-xl p-8 font-mono text-sm sm:text-base space-y-5 text-neutral-400 shadow-xl overflow-x-auto h-full">
+                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal content add "Ship the release" --type goal</code></div>
+                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal preview --preset editorial</code></div>
+                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal run</code></div>
+                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal refresh wp_3f2a9c1d8e7b6a50</code></div>
+                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal auto-compose enable --mode background_only</code></div>
+                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal unset</code></div>
+                </div>
+            </div>
+
+            <div class="flex flex-col">
+                <h2 class="text-3xl font-bold mb-8 font-orbitron text-neutral-300">MCP for AI Agents</h2>
+                <div class="p-8 rounded-xl border border-neutral-800 bg-card shadow-lg h-full">
+                    <p class="text-neutral-400 font-light leading-relaxed text-lg mb-4">
+                        <code class="text-neutral-300">genwal mcp</code> runs an optional local stdio server with
+                        19 tools. No network listener, no shell access, and API keys are never returned.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-neutral-500 mb-6">
+                        <span>create_wallpaper</span><span>get_content</span>
+                        <span>preview_wallpaper</span><span>list_content</span>
+                        <span>set_wallpaper</span><span>add_content</span>
+                        <span>unset_wallpaper</span><span>update_content</span>
+                        <span>get_wallpaper</span><span>remove_content</span>
+                        <span>refresh_wallpaper</span><span>set_content_done</span>
+                        <span>compose_current_wallpaper</span><span>list_content_sources</span>
+                        <span>get_current_background</span><span></span>
+                        <span>get_display_info</span><span></span>
+                        <span>list_presets</span><span></span>
+                        <span>get_wallpaper_preferences</span><span></span>
+                        <span>set_wallpaper_preferences</span><span></span>
+                    </div>
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-4 font-mono text-xs sm:text-sm text-neutral-300 overflow-x-auto whitespace-pre">~/.gen-wal/venv/bin/pip install -r ~/.gen-wal/requirements-mcp.txt
+genwal mcp</div>
+                    <p class="text-neutral-500 font-light mt-4">
+                        <a href="documentation.html?doc=MCP" class="text-accent hover:underline">MCP documentation →</a>
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Background providers -->
+        <section class="pt-4 pb-16 md:pb-24 w-full">
+            <h2 class="text-3xl md:text-4xl font-bold mb-4 font-orbitron text-center text-neutral-300">
+                Procedural Backgrounds
+            </h2>
+            <p class="text-center text-neutral-500 max-w-2xl mx-auto mb-12 font-light text-lg">
+                Built-in local image providers. Add your own by dropping a Python file into
+                <code class="text-neutral-300">~/.local/share/genwal/providers/images/</code>.
+            </p>
+            <div id="examples-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 max-w-7xl mx-auto px-4 w-full"></div>
+            <script>
+                const providers = ["mesh", "flow", "voronoi", "reaction", "waves", "aurora", "gradient", "noise", "ribbons"];
+                document.getElementById('examples-grid').innerHTML = providers.map(p => `
                     <div class="flex flex-col gap-3 group">
-                        <img src="images/carousel/${p}.jpg" alt="${p}" class="w-full aspect-[16/10] object-cover rounded-xl border border-neutral-800 shadow-lg group-hover:border-neutral-600 transition-colors">
+                        <img src="images/carousel/${p}.jpg" alt="${p}" loading="lazy" class="w-full aspect-[16/10] object-cover rounded-xl border border-neutral-800 shadow-lg group-hover:border-neutral-600 transition-colors">
                         <span class="text-xs text-neutral-500 font-mono text-center uppercase tracking-widest">${p}</span>
                     </div>
                 `).join('');
             </script>
-        </div>
+        </section>
 
-        <!-- How It Works Section -->
-        <div class="pb-12 md:pb-24 animate-fade-in-up delay-[300ms] w-full">
-            <h2 class="text-3xl md:text-4xl font-bold mb-12 font-orbitron text-center text-neutral-300">
-                How It Works
-            </h2>
-            <div class="max-w-5xl mx-auto flex flex-col items-center px-4 w-full">
-                <!-- Using flex-col on small screens, flex-row on larger screens. Elements stacked. -->
-                <div class="flex flex-col lg:flex-row items-center justify-center text-neutral-400 font-mono text-sm sm:text-base w-full items-stretch lg:items-center">
-                    
-                    <div class="bg-card border border-neutral-800 px-6 py-4 rounded-lg w-full lg:w-48 text-center shadow-lg my-2 lg:my-0 flex-shrink-0">Theme</div>
-                    
-                    <div class="text-neutral-700 py-2 lg:py-0 lg:px-4 hidden lg:block flex-shrink-0">→</div>
-                    <div class="text-neutral-700 py-2 lg:py-0 lg:px-4 lg:hidden text-center flex-shrink-0">↓</div>
-                    
-                    <div class="bg-card border border-neutral-800 px-6 py-4 rounded-lg w-full lg:w-48 text-center shadow-lg my-2 lg:my-0 flex-shrink-0">Quote Provider</div>
-                    
-                    <div class="text-neutral-700 py-2 lg:py-0 lg:px-4 hidden lg:block flex-shrink-0">→</div>
-                    <div class="text-neutral-700 py-2 lg:py-0 lg:px-4 lg:hidden text-center flex-shrink-0">↓</div>
-                    
-                    <div class="bg-card border border-neutral-800 px-6 py-4 rounded-lg w-full lg:w-48 text-center shadow-lg my-2 lg:my-0 flex-shrink-0">Image Provider</div>
-                    
-                    <div class="text-neutral-700 py-2 lg:py-0 lg:px-4 hidden lg:block flex-shrink-0">→</div>
-                    <div class="text-neutral-700 py-2 lg:py-0 lg:px-4 lg:hidden text-center flex-shrink-0">↓</div>
-                    
-                    <div class="bg-card border border-neutral-800 px-6 py-4 rounded-lg w-full lg:w-48 text-center shadow-lg my-2 lg:my-0 flex-shrink-0">Renderer</div>
-                    
-                    <div class="text-neutral-700 py-2 lg:py-0 lg:px-4 hidden lg:block flex-shrink-0">→</div>
-                    <div class="text-neutral-700 py-2 lg:py-0 lg:px-4 lg:hidden text-center flex-shrink-0">↓</div>
-                    
-                    <div class="bg-neutral-800 border-2 border-neutral-600 px-6 py-4 rounded-lg w-full lg:w-48 text-center text-white shadow-lg my-2 lg:my-0 mx-auto flex-shrink-0">Wallpaper</div>
-                    
-                </div>
-            </div>
-        </div>
-
-        <!-- CLI & Customization Section -->
-        <div class="pb-12 md:pb-24 max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-2 gap-8 animate-fade-in-up delay-[400ms] w-full">
-            
-            <!-- CLI Examples -->
-            <div class="flex flex-col">
-                <h2 class="text-3xl font-bold mb-8 font-orbitron text-neutral-300">
-                    CLI
-                </h2>
-                <div class="bg-card border border-neutral-800 rounded-xl p-8 font-mono text-sm sm:text-base space-y-5 text-neutral-400 shadow-xl overflow-x-auto h-full">
-                    <div class="flex items-center gap-4">
-                        <span class="text-neutral-600 select-none">$</span>
-                        <code class="text-neutral-300">genwal preview</code>
-                    </div>
-                    <div class="flex items-center gap-4">
-                        <span class="text-neutral-600 select-none">$</span>
-                        <code class="text-neutral-300">genwal preview --provider flow</code>
-                    </div>
-                    <div class="flex items-center gap-4">
-                        <span class="text-neutral-600 select-none">$</span>
-                        <code class="text-neutral-300">genwal theme use stoic</code>
-                    </div>
-                    <div class="flex items-center gap-4">
-                        <span class="text-neutral-600 select-none">$</span>
-                        <code class="text-neutral-300">genwal schedule set 06:30</code>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Customization & Plugins -->
-            <div class="flex flex-col gap-8">
-                <!-- Customization -->
-                <div class="p-8 rounded-xl border border-neutral-800 bg-card shadow-lg text-left">
-                    <h3 class="text-2xl font-bold text-neutral-300 mb-4 font-orbitron">Customization</h3>
-                    <p class="text-neutral-400 mb-6 font-light leading-relaxed text-lg">
-                        Gen-Wal can generate wallpapers using:
-                    </p>
-                    <ul class="space-y-4 text-neutral-400 font-light text-base md:text-lg">
-                        <li class="flex gap-3 items-start"><span class="text-neutral-600 mt-1">•</span> Procedural algorithms (mesh, flow, voronoi, waves)</li>
-                        <li class="flex gap-3 items-start"><span class="text-neutral-600 mt-1">•</span> Your own generator plugins</li>
-                        <li class="flex gap-3 items-start"><span class="text-neutral-600 mt-1">•</span> AI models (OpenAI, Ollama, LMStudio, Gemini)</li>
-                    </ul>
-                </div>
-
-                <!-- Plugins -->
-                <div class="p-8 rounded-xl border border-neutral-800 bg-card shadow-lg text-left">
-                    <h3 class="text-2xl font-bold text-neutral-300 mb-4 font-orbitron">Plugins</h3>
-                    <p class="text-neutral-400 font-light leading-relaxed text-lg mb-2">
-                        Bring your own generator.
-                    </p>
-                    <p class="text-neutral-500 font-light leading-relaxed mb-4">
-                        Drop a Python file into:
-                    </p>
-                    <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-4 font-mono text-sm text-neutral-300 overflow-x-auto whitespace-nowrap">
-                        ~/.local/share/genwal/providers/images/
-                    </div>
-                    <p class="text-neutral-500 font-light leading-relaxed mt-4">
-                        Gen-Wal will automatically discover it.
-                    </p>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Visual Archetypes Gallery -->
-        <div class="pt-4 pb-12 md:pb-24 animate-fade-in-up delay-300">
+        <!-- Themes -->
+        <section class="pt-4 pb-16 md:pb-24">
             <h2 class="text-3xl md:text-4xl font-bold mb-6 font-orbitron text-center text-neutral-300">
-                Desktop Themes
+                Themes
             </h2>
             <p class="text-center text-neutral-500 max-w-lg mx-auto mb-16 font-light text-lg">
-                Markdown templates that frame your target mindset, philosophy lists, and ambient visual prompts. <a href="gallery.html"
+                Markdown files that set palette, layout and style hints. <a href="gallery.html"
                     class="text-accent font-normal hover:text-white transition-colors underline decoration-dashed underline-offset-4">Browse
-                    the Gallery</a> to adopt a reference frame.
+                    the gallery</a> for ready-made themes and configs.
             </p>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
-
-                <!-- Card 1: Stoic -->
-                <div
-                    class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
-                    <div
-                        class="absolute inset-0 bg-gradient-to-br from-stone-800 to-stone-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500">
-                    </div>
+                <div class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
+                    <div class="absolute inset-0 bg-gradient-to-br from-stone-800 to-stone-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500"></div>
                     <div class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center pt-12">
                         <h3 class="text-2xl font-serif text-stone-300 mb-3">Stoic</h3>
-                        <p class="text-base text-stone-500 italic leading-relaxed">"What stands in the way becomes the
-                            way."</p>
-                    </div>
-                    <div
-                        class="absolute bottom-0 left-0 right-0 h-1 bg-stone-500 scale-x-0 group-hover:scale-x-100 transition-transform duration-500">
+                        <p class="text-base text-stone-500 italic leading-relaxed">"What stands in the way becomes the way."</p>
                     </div>
                 </div>
-
-                <!-- Card 2: Zen -->
-                <div
-                    class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
-                    <div
-                        class="absolute inset-0 bg-gradient-to-br from-zinc-800 to-zinc-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500">
-                    </div>
+                <div class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
+                    <div class="absolute inset-0 bg-gradient-to-br from-zinc-800 to-zinc-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500"></div>
                     <div class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center pt-12">
                         <h3 class="text-2xl font-light tracking-widest uppercase text-zinc-300 mb-3">Zen</h3>
                         <p class="text-base text-zinc-500 leading-relaxed italic">"Form is emptiness, emptiness is form."</p>
                     </div>
-                    <div
-                        class="absolute bottom-0 left-0 right-0 h-1 bg-zinc-500 scale-x-0 group-hover:scale-x-100 transition-transform duration-500">
-                    </div>
                 </div>
-
-                <!-- Card 3: Deep Work -->
-                <div
-                    class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
-                    <div
-                        class="absolute inset-0 bg-gradient-to-br from-blue-900 to-zinc-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500">
-                    </div>
+                <div class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
+                    <div class="absolute inset-0 bg-gradient-to-br from-blue-900 to-zinc-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500"></div>
                     <div class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center pt-12">
                         <h3 class="text-2xl font-bold uppercase text-blue-400 mb-3 tracking-widest">Deep Work</h3>
-                        <p class="text-base text-blue-600 font-bold leading-relaxed">"Focus is the new IQ."
-                        </p>
-                    </div>
-                    <div
-                        class="absolute bottom-0 left-0 right-0 h-1 bg-blue-600 scale-x-0 group-hover:scale-x-100 transition-transform duration-500">
+                        <p class="text-base text-blue-600 font-bold leading-relaxed">"Focus is the new IQ."</p>
                     </div>
                 </div>
-
-                <!-- Card 4: Create Your Own -->
                 <a href="gallery.html"
                     class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-dashed border-neutral-700 bg-neutral-900/50 hover:border-neutral-500 transition-colors cursor-pointer block">
                     <div class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
-                        <div
-                            class="w-12 h-12 mb-4 rounded-full bg-neutral-800 flex items-center justify-center text-neutral-400 group-hover:bg-neutral-700 group-hover:text-white transition-colors">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                                stroke="currentColor" class="w-6 h-6">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                            </svg>
-                        </div>
-                        <h3 class="text-xl font-bold text-neutral-400 mb-2 group-hover:text-white transition-colors">
-                            Browse Gallery</h3>
-                        <p
-                            class="text-sm text-neutral-600 font-mono leading-relaxed group-hover:text-neutral-500 transition-colors">
-                            View ready-made templates.<br>Copy and run in one click.</p>
+                        <h3 class="text-xl font-bold text-neutral-400 mb-2 group-hover:text-white transition-colors">Browse Gallery</h3>
+                        <p class="text-sm text-neutral-600 font-mono leading-relaxed group-hover:text-neutral-500 transition-colors">
+                            Ready-made themes and configs.</p>
                     </div>
                 </a>
             </div>
-            <p class="text-center text-xs text-neutral-600 mt-6 font-mono">
-                Themes inject their settings into <code>config.json</code> when applied — no runtime parsing.
-            </p>
-        </div>
+        </section>
 
-        <!-- Future Ideas -->
-        <div class="mt-8 mb-24 space-y-8 animate-fade-in-up delay-500">
-            <h2
-                class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 font-orbitron inline-block">
-                Other Ideas
+        <!-- Ideas -->
+        <section class="mt-8 mb-24 space-y-8">
+            <h2 class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 font-orbitron inline-block">
+                Ideas Being Explored
             </h2>
             <p class="text-muted max-w-2xl mx-auto text-lg font-light">
-                Concepts I am exploring. <br>
-                Let me know if you find these interesting!
+                Not implemented yet. Let me know if you find these interesting.
             </p>
-
-            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 text-left max-w-7xl mx-auto">
-                <div
-                    class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-accent/40 transition-colors">
+            <div class="grid gap-6 sm:grid-cols-3 text-left max-w-6xl mx-auto">
+                <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-accent/40 transition-colors">
                     <h3 class="text-2xl font-semibold mb-3 text-blue-400">🕒 Focus Window</h3>
-                    <p class="text-base text-gray-400">Toggle a specific daily period (e.g., 4-6 PM) to transform the
-                        desktop into a deep work mode.</p>
+                    <p class="text-base text-gray-400">Switch to a different composition during a daily deep-work period.</p>
                 </div>
-
-                <div
-                    class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-orange-500/40 transition-colors">
-                    <h3 class="text-2xl font-semibold mb-3 text-orange-400">📚 Extended Context</h3>
-                    <p class="text-base text-gray-400">Dynamically generate quotes from a wider range of books,
-                        articles, and specific personalities.</p>
+                <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-orange-500/40 transition-colors">
+                    <h3 class="text-2xl font-semibold mb-3 text-orange-400">🔌 External Content</h3>
+                    <p class="text-base text-gray-400">Content sources for task and notes tools, starting with Todoist.</p>
                 </div>
-
-                <div
-                    class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-purple-500/40 transition-colors">
-                    <h3 class="text-2xl font-semibold mb-3 text-purple-400">🎯 Daily Intent</h3>
-                    <p class="text-base text-gray-400">Input a single focus task for the day, and let the wallpaper
-                        quietly reinforce it.</p>
-                </div>
-
-                <div
-                    class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-pink-500/40 transition-colors">
+                <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-pink-500/40 transition-colors">
                     <h3 class="text-2xl font-semibold mb-3 text-pink-400">🌊 Temporal Shifting</h3>
-                    <p class="text-base text-gray-400">Automatically shift wallpaper mesh vectors from morning focus tones to evening wind-down aesthetics.</p>
+                    <p class="text-base text-gray-400">Shift from morning focus tones to evening wind-down aesthetics.</p>
                 </div>
             </div>
+            <p class="mt-12 mb-4 text-base md:text-lg text-gray-400">
+                Have an idea? <a href="https://github.com/nicemit/gen-wal/issues" target="_blank"
+                    class="text-accent hover:underline decoration-dashed underline-offset-4">Open an issue</a>.
+            </p>
+        </section>
 
-            <div class="mt-12 mb-4 space-y-2 text-base md:text-lg text-gray-400">
-                <p>
-                    If you have ideas, <a href="https://github.com/nicemit/gen-wal/issues" target="_blank"
-                        class="text-accent hover:underline decoration-dashed underline-offset-4">open an
-                        issue</a>.
-                </p>
-            </div>
-        </div>
-
-        <!-- Closing Validation (Centered) -->
-        <div class="text-center mb-16 animate-fade-in-up delay-500">
+        <div class="text-center mb-16">
             <p class="text-sm text-gray-400 flex items-center justify-center gap-2">
                 <span class="opacity-50">If this resonates,</span>
                 <a href="https://github.com/nicemit/gen-wal" target="_blank"
@@ -531,8 +452,7 @@
             </p>
         </div>
 
-        <!-- Simple Footer -->
-        <footer class="pb-12 pt-12 text-center animate-fade-in-up delay-500">
+        <footer class="pb-12 pt-12 text-center">
             <div class="flex flex-col items-center gap-6">
                 <p class="text-neutral-600 font-mono text-sm max-w-md mx-auto">
                     Open Source. <span class="text-neutral-500">MIT License.</span><br>
@@ -541,73 +461,52 @@
                 <div class="flex gap-6 text-sm text-neutral-500 font-mono">
                     <a href="documentation.html" class="hover:text-white transition-colors">Docs</a>
                     <span class="text-neutral-800">/</span>
-                    <a href="https://github.com/nicemit/gen-wal" target="_blank"
-                        class="hover:text-white transition-colors">GitHub</a>
+                    <a href="gallery.html" class="hover:text-white transition-colors">Gallery</a>
                     <span class="text-neutral-800">/</span>
-                    <a href="https://github.com/nicemit/gen-wal/issues" target="_blank"
-                        class="hover:text-white transition-colors">Issues</a>
+                    <a href="https://github.com/nicemit/gen-wal" target="_blank" class="hover:text-white transition-colors">GitHub</a>
+                    <span class="text-neutral-800">/</span>
+                    <a href="https://github.com/nicemit/gen-wal/issues" target="_blank" class="hover:text-white transition-colors">Issues</a>
                 </div>
             </div>
         </footer>
     </div>
 
-    <!-- Hidden Toast -->
     <div id="toast"
         class="toast fixed z-50 flex items-center gap-2 rounded-lg border border-neutral-800 bg-card px-6 py-3 font-mono text-accent shadow-xl">
         <span>Command Copied!</span>
         <span class="text-xl">📋</span>
     </div>
 
-
-
-    <!-- Scripts -->
     <script>
-        // Robust Copy Function
         function copyCommand() {
-            const command = "curl -sL https://gen-wal.laptopserver.dev/install | bash";
+            const command = document.getElementById("install-command").textContent.trim();
 
-            // UI Feedback function
             const showToast = () => {
                 const toast = document.getElementById("toast");
                 toast.classList.add("show");
                 setTimeout(() => { toast.classList.remove("show"); }, 3000);
             };
 
-            // Fallback for non-secure contexts (HTTP) or older browsers
             const fallbackCopy = (text) => {
                 const textArea = document.createElement("textarea");
                 textArea.value = text;
-
-                // Ensure it's not visible but part of the DOM
                 textArea.style.position = "fixed";
                 textArea.style.left = "-9999px";
                 textArea.style.top = "0";
                 document.body.appendChild(textArea);
-
                 textArea.focus();
                 textArea.select();
-
                 try {
-                    const successful = document.execCommand('copy');
-                    if (successful) showToast();
-                    else console.error('Fallback copy failed.');
+                    if (document.execCommand('copy')) showToast();
                 } catch (err) {
                     console.error('Fallback copy error:', err);
                 }
-
                 document.body.removeChild(textArea);
             };
 
-            // Try Modern Clipboard API first
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(command)
-                    .then(showToast)
-                    .catch((err) => {
-                        console.warn('Clipboard API failed (likely non-secure), trying fallback...', err);
-                        fallbackCopy(command);
-                    });
+                navigator.clipboard.writeText(command).then(showToast).catch(() => fallbackCopy(command));
             } else {
-                // Fallback immediately if API not available
                 fallbackCopy(command);
             }
         }

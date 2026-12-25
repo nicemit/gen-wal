@@ -137,7 +137,7 @@ composition, and MCP calls never apply.
 ## Manual verification
 
 ```bash
-genwal auto-compose status --json
+genwal auto-compose status          # always prints JSON
 genwal auto-compose check --json
 systemctl --user list-timers 'gen-wal-auto-compose*'
 journalctl --user -u gen-wal-auto-compose.service -n 50

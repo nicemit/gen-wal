@@ -4,7 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gen-Wal Docs: Configuration</title>
+    <title>Gen-Wal Docs</title>
+    <meta name="description" content="Gen-Wal documentation: configuration, content, composition, desktop backends, automation, MCP and AI backgrounds.">
+    <link rel="canonical" href="https://gen-wal.carboralabs.com/documentation.html">
     <link rel="icon" type="image/svg+xml" href="logo.svg?v=1">
 
     <!-- Fonts -->
@@ -107,8 +109,37 @@
             margin-bottom: 1.5rem;
         }
 
+        .prose ol {
+            list-style-type: decimal;
+            padding-left: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
         .prose li {
             margin-bottom: 0.5rem;
+        }
+
+        .prose blockquote {
+            border-left: 3px solid #3b82f6;
+            padding-left: 1rem;
+            margin-bottom: 1.5rem;
+            color: #a3a3a3;
+        }
+
+        .prose img {
+            max-width: 100%;
+            border-radius: 0.5rem;
+            border: 1px solid #333;
+        }
+
+        .prose table {
+            display: block;
+            overflow-x: auto;
+        }
+
+        .doc-tab.active {
+            color: white;
+            border-color: #3b82f6;
         }
 
         .prose table {
@@ -154,9 +185,14 @@
             <span
                 class="font-orbitron font-bold text-lg text-white group-hover:text-accent transition-colors">Gen-Wal</span>
         </a>
-        <a href="https://github.com/nicemit/gen-wal"
-            class="text-sm text-muted hover:text-white transition-colors">GitHub</a>
+        <div class="flex gap-6 text-sm">
+            <a href="gallery.html" class="text-muted hover:text-white transition-colors">Gallery</a>
+            <a href="https://github.com/nicemit/gen-wal"
+                class="text-muted hover:text-white transition-colors">GitHub</a>
+        </div>
     </nav>
+
+    <div id="doc-tabs" class="max-w-4xl mx-auto px-8 pb-8 flex flex-wrap gap-2 text-sm font-mono"></div>
 
     <!-- Content -->
     <main id="content" class="max-w-4xl mx-auto px-8 pb-24 prose">
@@ -191,7 +227,42 @@
                 return `<h${level} id="${id}">${safeText}</h${level}>`;
             };
 
-            fetch('CONFIGURATION.md')
+            const docs = [
+                ["CONFIGURATION", "Configuration"],
+                ["CONTENT", "Content"],
+                ["COMPOSITION", "Composition"],
+                ["WALLPAPER_SERVICE", "Desktop & Catalog"],
+                ["AUTOMATION", "Automation"],
+                ["MCP", "MCP"],
+                ["AI_SETUP", "AI Backgrounds"],
+                ["CREATE_PROVIDER", "Custom Providers"],
+            ];
+            const docNames = docs.map(([name]) => name).concat(["CURRENT_BEHAVIOR"]);
+            const requested = new URLSearchParams(window.location.search).get('doc');
+            const doc = docNames.includes(requested) ? requested : 'CONFIGURATION';
+            const docLabel = (docs.find(([name]) => name === doc) || [doc, doc])[1];
+            document.title = `Gen-Wal Docs: ${docLabel}`;
+
+            document.getElementById('doc-tabs').innerHTML = docs.map(([name, label]) => `
+                <a href="documentation.html?doc=${name}"
+                    class="doc-tab ${name === doc ? 'active' : ''} px-3 py-1.5 rounded border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-600 transition-colors">${label}</a>
+            `).join('');
+
+            const repoBlob = 'https://github.com/nicemit/gen-wal/blob/main/';
+            const rewriteLinks = () => {
+                contentDiv.querySelectorAll('a[href]').forEach(link => {
+                    const href = link.getAttribute('href');
+                    if (/^[a-z]+:/i.test(href) || href.startsWith('#')) return;
+                    const match = href.match(/^(?:\.\/)?([A-Z_]+)\.md(#.*)?$/);
+                    if (match && docNames.includes(match[1])) {
+                        link.setAttribute('href', `documentation.html?doc=${match[1]}${match[2] || ''}`);
+                    } else if (href.startsWith('../')) {
+                        link.setAttribute('href', repoBlob + href.slice(3));
+                    }
+                });
+            };
+
+            fetch(`${doc}.md`)
                 .then(response => {
                     if (!response.ok) throw new Error("Failed to load documentation");
                     return response.text();
@@ -199,6 +270,7 @@
                 .then(markdown => {
                     // Parse with custom renderer
                     contentDiv.innerHTML = marked.parse(markdown, { renderer: renderer });
+                    rewriteLinks();
 
                     // Handle hash navigation after render
                     if (window.location.hash) {
@@ -221,7 +293,7 @@
                         <div class="text-center py-12 text-red-500">
                             <h2 class="text-xl font-bold mb-2">Error Loading Docs</h2>
                             <p class="font-mono text-sm">${err.message}</p>
-                            <p class="mt-4 text-muted text-xs">Please ensure CONFIGURATION.md exists.</p>
+                            <p class="mt-4 text-muted text-xs">Could not load ${doc}.md.</p>
                         </div>
                     `;
                     console.error(err);

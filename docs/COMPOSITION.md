@@ -1,6 +1,6 @@
-# Composition Engine (Phase 3)
+# Composition Engine
 
-Phase 3 adds a Pillow-based composition and visual rendering engine. It turns a
+Gen-Wal's composition engine is a Pillow-based visual rendering engine. It turns a
 `ContentDocument` plus `CompositionPreferences` into a designed wallpaper:
 each item is laid out and styled individually, typography scales with the
 display, text wraps and truncates safely, and automatic contrast handling keeps

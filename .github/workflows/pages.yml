@@ -23,6 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # https://gen-wal.carboralabs.com/install must always serve the
+      # repository's install.sh.
+      - name: Publish installer
+        run: |
+          cp install.sh docs/install
+          bash -n docs/install
+
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:

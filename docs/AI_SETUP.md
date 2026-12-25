@@ -1,74 +1,61 @@
 # AI Providers
 
-Gen-Wal supports **Bring Your Own AI** for image generation. It acts as a universal client that dynamically translates themes, quotes, and palettes into cohesive text-to-image prompts.
+AI is optional in Gen-Wal. It can generate the **background image** (and, for
+configs without content sources, a legacy quote). Your goals, reminders and
+other content are never sent to an AI service: all text is rendered locally by
+the Pillow composition engine after the background is created.
 
-## Activating AI Generation
+## Activating AI backgrounds
 
-AI generation uses the `"ai"` provider for quotes and images, configured by an `"ai"` block in `~/.config/genwal/config.json`. OpenRouter (`"backend": "openrouter"`) is the default backend in `config.example.json`.
+Set `image_provider` to `"ai"` and configure an `"ai"` block in
+`~/.config/genwal/config.json`. OpenRouter is the default backend in
+`config.example.json`, and the installer offers to store an OpenRouter key.
 
 ```json
 {
     "image_provider": "ai",
     "ai": {
-        "backend": "openai",
-        "api_key": "sk-...",
-        "model": "dall-e-3"
+        "backend": "openrouter",
+        "api_key": "YOUR_OPENROUTER_KEY",
+        "image_model": "bytedance-seed/seedream-5-0-flash"
     }
 }
 ```
 
-## Prompt Generation
+If the backend is missing, misconfigured, or a request fails, Gen-Wal prints a
+warning and falls back to the local `mesh` provider. Generated AI images are
+cached in `~/.cache/genwal/ai/` per seed and backend.
 
-You do not need to write prompts manually. The AI dispatcher uses a centralized prompt builder (`src/ai_prompt.py`) that observes the deterministic seed pipeline. It automatically constructs prompts by combining:
-1. The deterministic quote for the day.
-2. The exact color palette (including hex codes) chosen for the run.
-3. The layout and style hints defined by your active Gen-Wal theme.
+To never contact an AI service, use a procedural provider:
 
-## Supported Backends
-
-### Local AI (Ollama / LMStudio)
-
-You can run entirely local AI image generation models (like FLUX or Stable Diffusion wrappers) that provide an OpenAI-compatible API endpoint.
-
-**Config Example:**
-```json
-{
-    "image_provider": "ai",
-    "ai": {
-        "backend": "openai_compatible",
-        "base_url": "http://localhost:1234/v1",
-        "model": "flux-image-v1"
-    }
-}
+```bash
+genwal config set image_provider mesh
 ```
 
-*Note: For LMStudio, ensure the local server is started. For Ollama, you may need a specialized proxy bridging images, although `base_url` can be pointed to `http://localhost:11434/v1`.*
+## Prompt generation
 
-### OpenAI (DALL-E)
+You do not write prompts. `src/ai_prompt.py` builds the image prompt from the
+run's color palette (including hex codes) and the active theme's style hints.
+Personal content is not part of the prompt.
 
-Uses standard OpenAI REST APIs.
+## Supported backends
 
-**Config Example:**
-```json
-{
-    "image_provider": "ai",
-    "ai": {
-        "backend": "openai",
-        "api_key": "YOUR_API_KEY",
-        "model": "dall-e-3"
-    }
-}
-```
-*(You can also omit `api_key` if you have `OPENAI_API_KEY` set as an environment variable.)*
+| `ai.backend` | Images | Text (legacy quotes) |
+| :--- | :--- | :--- |
+| `openrouter` (default) | Yes | Yes |
+| `openai` | Yes | Yes |
+| `openai_compatible` | Yes | Yes |
+| `ollama` | Yes | No |
+| `gemini` | Not implemented | No |
+| `anthropic` | Not implemented | No |
 
 ### OpenRouter
 
-OpenRouter is the default backend for both quotes (text) and images. A single API key covers both APIs:
+A single API key covers text and images:
 
 - Text: `POST https://openrouter.ai/api/v1/chat/completions`
 - Images: `POST https://openrouter.ai/api/v1/images`
 
-**Config Example:**
 ```json
 {
     "image_provider": "ai",
@@ -81,17 +68,60 @@ OpenRouter is the default backend for both quotes (text) and images. A single AP
     }
 }
 ```
-`model` is used for quote text, `image_model` for wallpapers. You can omit `api_key` if `OPENROUTER_API_KEY` is set in the environment. `aspect_ratio` is derived from the configured `resolution`.
 
-OpenRouter offers free text models (IDs ending in `:free`), which the installer selects automatically. Free image models are only sometimes offered; when none are available the installer picks a low-cost image model. Check current models at https://openrouter.ai/models.
+`model` is used for quote text and `image_model` for backgrounds. You can omit
+`api_key` if `OPENROUTER_API_KEY` is set in the environment. The aspect ratio
+is derived from the configured `resolution`.
 
-Change these settings anytime:
+OpenRouter offers free text models (IDs ending in `:free`), which the installer
+selects automatically. Free image models are only sometimes offered; when none
+are available the installer selects a low-cost image model. Check current
+models at https://openrouter.ai/models.
+
 ```bash
 genwal config set ai.api_key 'sk-or-...'
 genwal config set ai.model 'google/gemma-4-31b-it:free'
 genwal config set ai.image_model 'bytedance-seed/seedream-5-0-flash'
-genwal config              # edit the full config file
 ```
 
-### Gemini & Anthropic
-We ship provider configuration stubs for Gemini and Anthropic. At present, these usually require dedicated SDKs rather than the generic `.generate_image` flow. Advanced users can modify `src/providers/images/ai/gemini.py` locally if using the `google-generativeai` SDK.
+### OpenAI
+
+```json
+{
+    "image_provider": "ai",
+    "ai": {
+        "backend": "openai",
+        "api_key": "YOUR_API_KEY",
+        "model": "dall-e-3"
+    }
+}
+```
+
+You can omit `api_key` if `OPENAI_API_KEY` is set in the environment.
+
+### Local servers (LM Studio and other OpenAI-compatible APIs)
+
+Any server that exposes an OpenAI-compatible API can be used:
+
+```json
+{
+    "image_provider": "ai",
+    "ai": {
+        "backend": "openai_compatible",
+        "base_url": "http://localhost:1234/v1",
+        "model": "flux-image-v1"
+    }
+}
+```
+
+For LM Studio, make sure the local server is started. Ollama can be used
+through the `ollama` backend for images, or through `openai_compatible` with
+`base_url` set to `http://localhost:11434/v1` if your setup exposes an
+image-capable endpoint.
+
+### Gemini and Anthropic
+
+`gemini` and `anthropic` are placeholder modules that raise
+`NotImplementedError`; selecting them falls back to `mesh`. They are kept as
+starting points for anyone who wants to add those SDKs locally
+(`src/providers/images/ai/`).

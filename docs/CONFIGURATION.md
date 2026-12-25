@@ -19,17 +19,20 @@ Config file lives at: `~/.config/genwal/config.json`
 
 ## How It Works
 
-Gen-Wal is a simple daemon that fires once per day via systemd. The pipeline:
+`genwal run` is triggered daily by the `gen-wal.timer` systemd user timer (and
+can be run manually). There is no long-running daemon. Each run:
 
 1. **Load Config** — Reads `~/.config/genwal/config.json` as the single source of truth.
 2. **Derive Seed** — Generates a deterministic or random seed for the run.
 3. **Generate Palette** — Creates a color scheme using the active palette provider.
 4. **Apply Color Strategy** — Transforms the palette using seeded color theory rules.
 5. **Fetch Content** — Resolves configured content sources (local goals/reminders by default for new installs), or falls back to the legacy quote provider.
-6. **Generate Image** — Creates a procedural background (mesh, voronoi, waves, ribbons, reaction, aurora, etc.).
-7. **Post-Processing** — Applies vignette and grain effects.
-8. **Compose** — Renders the content document through the selected visual preset, adaptive layout, typography, safe areas, and automatic contrast handling.
-9. **Set Wallpaper** — Updates the desktop background.
+6. **Generate Background** — Creates a background with the configured image provider (procedural or AI), then applies vignette and grain.
+7. **Compose** — Renders the content document with Pillow through the selected visual preset, adaptive layout, typography, safe areas, and automatic contrast handling.
+8. **Catalog** — Stores the image and metadata under a stable `wp_…` ID and writes the history file.
+9. **Apply** — Captures the current desktop wallpaper configuration and applies the new wallpaper through the desktop backend.
+
+`genwal preview` performs steps 1–8 only and never changes the desktop.
 
 ---
 
@@ -56,6 +59,13 @@ Gen-Wal is a simple daemon that fires once per day via systemd. The pipeline:
 | `layout_hint` | Layout hint from theme | `minimal`, `centered` | `minimal` |
 | `palette_hint` | Palette hint from theme | `dark`, `light`, `warm`, `cool` | `dark` |
 | `quote_style` | Quote style hint from theme | `stoic`, `concise`, `builder`, `zen`, `deepwork` | `stoic` |
+| `background` | Default background source | `{"kind": "generated" \| "image_provider" \| "user_file" \| "current_desktop", ...}` | `{"kind": "generated"}` |
+| `automation` | Scheduled auto-compose | see [Background composition and auto-compose](#background-composition-and-auto-compose) | disabled |
+| `wallpaper_backend` | Desktop backend override | `auto`, `kde`, `gnome` | `auto` |
+
+Defaults marked `ai` are the values in `config.example.json`, which the
+installer copies. Without an OpenRouter API key the `ai` image provider falls
+back to `mesh` and the `ai` quote provider falls back to `csv`.
 
 ---
 
@@ -78,7 +88,7 @@ Set via CLI: `genwal config set resolution.width 2560`
 
 | Provider | Description |
 |---|---|
-| `mesh` | Apple-style mesh gradients (default) |
+| `mesh` | Mesh gradients (fallback for failed AI requests) |
 | `gradient` | Smooth linear/radial gradients |
 | `noise` | Configurable geometric noise patterns |
 | `flow` | Abstract vector field generative art |
@@ -92,9 +102,12 @@ Set via CLI: `genwal config set resolution.width 2560`
 
 | Provider | Description |
 |---|---|
-| `ai` | AI-generated images via OpenRouter (`ai.backend` = `openrouter`) |
+| `ai` | AI-generated background via the `ai.backend` (`openrouter` by default; also `openai`, `openai_compatible`, `ollama`). See [AI_SETUP.md](AI_SETUP.md). |
 
 Switch providers: `genwal config set image_provider voronoi`
+
+The AI prompt is built from the palette and theme hints only. Your content is
+never included; all text is rendered locally afterwards.
 
 ### Noise Provider Settings
 
@@ -112,7 +125,10 @@ Switch providers: `genwal config set image_provider voronoi`
 
 ## Quote Providers
 
-### CSV (Local, Default)
+Quote providers are only used when no content sources are configured, or when
+the configured sources return no visible items.
+
+### CSV (Local)
 
 ```json
 "quote_provider": "csv",
@@ -123,7 +139,7 @@ Switch providers: `genwal config set image_provider voronoi`
 
 CSV format: one quote per line.
 
-### AI (OpenRouter, Default)
+### AI (OpenRouter by default)
 
 ```json
 "quote_provider": "ai",
@@ -173,41 +189,11 @@ Focus is the new IQ.
 genwal theme use deep_work   # Applies frontmatter keys into config.json
 genwal theme list            # List all available themes
 genwal theme edit deep_work  # Edit or create a theme
+genwal theme create deep_work  # Create a theme template and open it
 ```
 
----
-
-## Profiles
-
-Profiles are `.md` files that define detailed **AI prompting templates** for quote or image generators. Unlike Themes (which are config presets), Profiles feed explicit instruction contexts directly into LLMs.
-
-Profiles live in `~/.config/genwal/profiles/`.
-
-### Profile Format
-
-Profiles can contain a dynamic YAML frontmatter to override prompt templates layout:
-
-```markdown
----
-quote_prompt_template: "Act as a curator of wisdom. Select a specific quote relating to this focus. Max 15 words."
-image_prompt_template: "Generate a visual description for a minimalist wallpaper. sparse, serious, quiet."
----
-# My Profile
-
-## Core Philosophy
-This text describes your focus frame. The LLM interprets this context when generating quotes.
-```
-
-### Profile CLI Commands
-
-```bash
-genwal profile create <name>   # Generates a skeleton profile safely
-```
-
-To tell the pipeline to use your custom file, point your config to it:
-```bash
-genwal config set profile_path "~/.config/genwal/profiles/my_profile.md"
-```
+The older "profiles" feature has been merged into themes. `genwal profile
+list|use|edit` is still accepted and forwards to `genwal theme`.
 
 ---
 
@@ -270,8 +256,8 @@ genwal content enable
 
 ## Background composition and auto-compose
 
-Phase 4 adds a source-independent background preference and opt-in scheduled
-auto-composition:
+The background source and the optional scheduled auto-composition are
+configured separately from content and composition:
 
 ```json
 {
@@ -332,10 +318,11 @@ state machine, stale-job/race/crash recovery, and safety details.
 ## MCP server (optional)
 
 The optional MCP server exposes wallpaper and content tools to AI agents over
-stdio. It requires `mcp>=2,<3`; the base install works without it:
+stdio. It requires `mcp>=2,<3`; the base install works without it. Install it
+into Gen-Wal's virtual environment:
 
 ```bash
-pip install -r requirements-mcp.txt
+~/.gen-wal/venv/bin/pip install -r ~/.gen-wal/requirements-mcp.txt
 genwal mcp
 ```
 
@@ -359,22 +346,28 @@ genwal schedule show           # Full systemd debug output
 
 | Command | Description |
 | :--- | :--- |
-| `genwal run [--preset <name>]` | Generate and apply wallpaper now |
-| `genwal preview [--provider <name>] [--preset <name>]` | Generate to `/tmp`, don't apply to OS |
+| `genwal run [--preset <name>]` | Generate, catalog and apply a wallpaper now; prints its catalog ID |
+| `genwal preview [--provider <name>] [--preset <name>]` | Generate and catalog to `/tmp/genwal_preview_*.jpg`; never applies |
+| `genwal unset` | Restore the original desktop wallpaper (only while Gen-Wal's wallpaper is active) |
+| `genwal refresh <wallpaper_id>` | Background-only refresh into a new catalog ID; never applies (`--display`, `--json`) |
 | `genwal theme list` | List available themes |
 | `genwal theme use <name>` | Switch active theme (writes to config) |
 | `genwal theme edit <name>` | Create/edit a theme file |
+| `genwal theme create <name>` | Create a theme template |
 | `genwal config get` | Print full config as JSON |
 | `genwal config get <key>` | Print a specific value |
 | `genwal config set <key> <val>` | Set any config key (dot.notation supported) |
 | `genwal config edit` | Open config in `$EDITOR` |
+| `genwal config load <file-or-json>` | Merge a JSON config |
 | `genwal schedule list` | Show current schedule and status |
 | `genwal schedule set <HH:MM>` | Set daily run time |
+| `genwal schedule show` | Full systemd timer status |
 | `genwal schedule remove` | Remove the schedule |
 | `genwal palette preview` | Preview 5 color palette variations |
-| `genwal history` | View generated wallpaper history |
-| `genwal history apply <N>` | Restore a previous wallpaper |
+| `genwal history` | List history files, with catalog IDs where available |
+| `genwal history apply <N>` | Re-apply a history entry (by catalog ID when available, otherwise by path) |
 | `genwal content list` | List local content items (`--json`, `--active`, `--type`) |
+| `genwal content get <id>` | Show one item (`--json`) |
 | `genwal content add "<text>"` | Add a local content item (`--type`, `--id`, `--done`) |
 | `genwal content update <id>` | Update text/type/done for an item |
 | `genwal content done <id>` | Mark item done or `--undo` |
@@ -383,13 +376,16 @@ genwal schedule show           # Full systemd debug output
 | `genwal content enable [provider]` | Opt an existing config into a content source |
 | `genwal content init` | Create the starter local goals file |
 | `genwal content providers` | List registered content providers |
+| `genwal content path` | Print the local content file path |
 | `genwal auto-compose status` | Show auto-compose config/state (`automation` alias) |
 | `genwal auto-compose enable` | Enable auto-compose and install user timer |
 | `genwal auto-compose disable` | Disable auto-compose and remove user timer |
 | `genwal auto-compose check` | Run one external-change check (`--json`, `--display`) |
 | `genwal mcp` | Run optional stdio MCP server (requires `requirements-mcp.txt`) |
 | `genwal providers list` | List all registered providers |
+| `genwal providers create <image\|palette\|quote> <name>` | Scaffold a user provider |
 | `genwal seed` | Inspect the active deterministic seed |
 | `genwal doctor` | Diagnose paths and config health |
+| `genwal status` | Show the daily systemd timer status |
 | `genwal logs` | Tail systemd service logs |
 | `genwal uninstall` | Completely remove Gen-Wal |

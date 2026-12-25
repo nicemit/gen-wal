@@ -1,7 +1,8 @@
-# Content Layer (Phase 2)
+# Content Layer
 
-Phase 2 adds a generic content layer, composable content providers, local JSON
-storage, a content service, and CLI commands for inspecting and editing content.
+Gen-Wal's content layer provides a generic content model, composable content
+providers, local JSON storage, a content service, and CLI and MCP tools for
+inspecting and editing content.
 Content is kept completely separate from presentation: `ContentDocument`
 contains no layout, typography, color, or rendering fields.
 
@@ -23,8 +24,8 @@ src.content.service.ContentService
 
 src.services.wallpaper_service.WallpaperService.generate()
    └── when content.sources is configured, calls ContentService.collect()
-       and renders the resulting ContentDocument through the Phase 3
-       composition engine; otherwise preserves the legacy quote_provider path.
+       and renders the resulting ContentDocument through the composition
+       engine; otherwise preserves the legacy quote_provider path.
 ```
 
 `src.content` uses lazy package exports so content models can be imported by
@@ -98,8 +99,8 @@ provider is assumed to be editable.
 Precedence matches the legacy provider registry: a `user` registration
 overrides a `builtin` one, and a later builtin registration does not replace a
 user provider. Unknown providers raise `ContentError`. The built-in provider is
-`local_json`. Filesystem auto-discovery for user content plugins is not part
-of Phase 2; custom providers can be registered programmatically.
+`local_json`. Filesystem auto-discovery for user content plugins is not
+implemented; custom providers can be registered programmatically.
 
 ### Multiple sources
 
@@ -157,7 +158,7 @@ Content source selection and composition preferences live in `config.json`:
 - `composition.layout`/`composition.theme` fall back to the legacy top-level
   `layout`/`theme` keys. `composition.include_done` defaults to `false`, and
   `composition.max_items` limits the final combined document.
-- Phase 3 visual presentation lives under `composition.preset`,
+- Visual presentation lives under `composition.preset`,
   `composition.typography`, `composition.safe_area`, and
   `composition.contrast`; see [COMPOSITION.md](COMPOSITION.md).
 - Existing configs with no `content.sources` keep their legacy quote behavior.
@@ -210,7 +211,7 @@ least one content source is enabled:
 
 1. `ContentService.collect()` resolves visible items (`include_done` defaults
    to `false`, `max_items` optional).
-2. If items exist, the resulting `ContentDocument` is passed to the Phase 3
+2. If items exist, the resulting `ContentDocument` is passed to the
    composition engine, which renders each item with the selected preset,
    adaptive layout, typography, safe areas, and automatic contrast. The
    legacy joined-text `quote` value is still exposed on `GenerationResult` for
@@ -281,8 +282,6 @@ configuration.
 
 ## Compatibility guarantees
 
-- Phase 0 characterization tests and Phase 1 service/desktop tests remain
-  unchanged and passing.
 - Legacy `quote_provider` (`csv`, `ai`) behavior, fallbacks, deterministic
   output, CLI commands, and config fallback shape are preserved.
 - `WallpaperService` and `run_pipeline()` compatibility hooks remain intact.
@@ -291,8 +290,8 @@ configuration.
 
 ## MCP content tools
 
-Phase 4 adds an optional stdio MCP server (`genwal mcp`, see
-[MCP.md](MCP.md)). Content is exposed through thin handlers over
+The optional stdio MCP server (`genwal mcp`, see [MCP.md](MCP.md)) exposes
+content through thin handlers over
 `ContentService`:
 
 - `list_content(types, include_done, limit)`
@@ -309,10 +308,10 @@ features.
 
 ## Current limitations
 
-Phases 3–4 added the composition engine, catalog, current-background
-composition, automation, and optional MCP server; see
-[COMPOSITION.md](COMPOSITION.md), [WALLPAPER_SERVICE.md](WALLPAPER_SERVICE.md),
-[AUTOMATION.md](AUTOMATION.md), and [MCP.md](MCP.md). Not included yet:
+The composition engine, catalog, current-background composition, automation
+and MCP server are documented in [COMPOSITION.md](COMPOSITION.md),
+[WALLPAPER_SERVICE.md](WALLPAPER_SERVICE.md), [AUTOMATION.md](AUTOMATION.md)
+and [MCP.md](MCP.md). Not included yet:
 
 - No GUI; `ContentService` and `WallpaperService` remain the shared service
   boundary for CLI and MCP consumers.
@@ -327,7 +326,8 @@ composition, automation, and optional MCP server; see
   automation layers (`WallpaperService.refresh_wallpaper()`, `genwal refresh`,
   MCP `refresh_wallpaper`, and `automation.mode: "background_only"`),
   preserving the exact saved content snapshot, palette and resolved layout.
-  Content-plan migration for pre-Phase-5 entries is not implemented.
+  Catalog entries created before content plans were introduced cannot be
+  refreshed; there is no migration for them.
 - Dynamic wallpaper plugins (for example `org.kde.potd`), remote image
   sources, and missing backend capabilities are detected/reported as
   unsupported rather than composed over or replaced.

@@ -1,4 +1,10 @@
-# Current Behavior Baseline (Phase 0)
+# Historical Behavior Baseline (Phase 0)
+
+> **Developer archive.** This document describes Gen-Wal *before* the
+> goals-wallpaper redesign and is kept only as the reference for the
+> characterization tests. It does not describe the current product. See the
+> [README](https://github.com/nicemit/gen-wal#readme) and
+> [CONFIGURATION.md](CONFIGURATION.md) for current behavior.
 
 Captured before the goals-wallpaper redesign, at commit `63298c4`.
 Production code was not changed in Phase 0. The tests in `tests/` lock in the

@@ -1,4 +1,4 @@
-"""GNOME secondary wallpaper backend (gsettings)."""
+"""GNOME wallpaper backend (gsettings)."""
 from __future__ import annotations
 
 import os
@@ -8,7 +8,17 @@ import subprocess
 from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 
-from src.desktop.base import BackendError, WallpaperBackend
+from src.desktop.base import (
+    CAP_APPLY_WALLPAPER,
+    CAP_DISPLAY_INFO,
+    CAP_MULTIPLE_DISPLAYS,
+    CAP_READ_CURRENT_WALLPAPER,
+    CAP_RESOLVE_LOCAL_BACKGROUND,
+    CAP_RESTORE_CONFIGURATION,
+    BackendCapabilityError,
+    BackendError,
+    WallpaperBackend,
+)
 from src.desktop.models import DisplayInfo
 
 SCHEMA = "org.gnome.desktop.background"
@@ -43,22 +53,40 @@ def _path_from_uri(value: str) -> str | None:
 class GnomeBackend(WallpaperBackend):
     id = "gnome"
     label = "GNOME"
+    CAPABILITIES = {
+        CAP_READ_CURRENT_WALLPAPER: True,
+        CAP_RESOLVE_LOCAL_BACKGROUND: True,
+        CAP_APPLY_WALLPAPER: True,
+        CAP_RESTORE_CONFIGURATION: True,
+        CAP_DISPLAY_INFO: True,
+        CAP_MULTIPLE_DISPLAYS: False,
+    }
 
     def __init__(self, env: Mapping[str, str] | None = None):
         self.env = dict(os.environ if env is None else env)
 
     @classmethod
-    def is_available(cls, env: Mapping[str, str] | None = None) -> bool:
+    def matches_session(cls, env: Mapping[str, str] | None = None) -> bool:
         env_map = os.environ if env is None else env
         desktop = env_map.get("XDG_CURRENT_DESKTOP", "").lower()
-        gnome_session = (
-            "gnome" in desktop
-            or "unity" in desktop
-            or "ubuntu" in desktop
-        )
-        return gnome_session and bool(shutil.which("gsettings"))
+        return "gnome" in desktop or "unity" in desktop or "ubuntu" in desktop
+
+    @classmethod
+    def is_available(cls, env: Mapping[str, str] | None = None) -> bool:
+        env_map = os.environ if env is None else env
+        return cls.matches_session(env_map) and bool(shutil.which("gsettings"))
+
+    def _require_global_display(self, display: DisplayInfo | None) -> None:
+        if display is not None and display.index != 0:
+            raise BackendCapabilityError(
+                self.id,
+                CAP_MULTIPLE_DISPLAYS,
+                "GNOME backend applies one global wallpaper and does not "
+                "support per-display wallpaper selection.",
+            )
 
     def get_displays(self) -> list[DisplayInfo]:
+        self.require_capability(CAP_DISPLAY_INFO)
         displays: list[DisplayInfo] = []
         try:
             result = subprocess.run(
@@ -144,6 +172,8 @@ class GnomeBackend(WallpaperBackend):
         return _strip_gsettings_value(output)
 
     def get_snapshot(self, display: DisplayInfo) -> dict[str, Any]:
+        self.require_capability(CAP_READ_CURRENT_WALLPAPER)
+        self._require_global_display(display)
         settings: dict[str, str] = {}
         for key in SNAPSHOT_KEYS:
             value = self._query_setting(key)
@@ -170,7 +200,63 @@ class GnomeBackend(WallpaperBackend):
                 return path
         return None
 
+    def resolve_background(self, snapshot: dict[str, Any], display: DisplayInfo | None = None):
+        if not self.supports(CAP_RESOLVE_LOCAL_BACKGROUND):
+            return super().resolve_background(snapshot, display)
+        from src.backgrounds.models import BackgroundSource
+        from src.backgrounds.resolver import (
+            canonical_snapshot_fingerprint,
+            resolve_local_background,
+        )
+
+        if not isinstance(snapshot, dict):
+            return BackgroundSource(
+                kind="current_desktop",
+                provider=self.id,
+                display_id=getattr(display, "id", ""),
+                supported=False,
+                error="invalid_snapshot",
+                message="GNOME wallpaper snapshot is invalid.",
+            )
+        settings = snapshot.get("settings") or {}
+        if not isinstance(settings, dict):
+            settings = {}
+        raw = str(settings.get("picture-uri") or settings.get("picture-uri-dark") or "")
+        path = _path_from_uri(raw)
+        display_id = getattr(display, "id", "") or str(snapshot.get("display_id") or "")
+        common = dict(
+            kind="current_desktop",
+            provider=self.id,
+            display_id=display_id,
+            snapshot=snapshot,
+        )
+        if path is None:
+            parsed = urlparse(raw)
+            scheme = parsed.scheme or "non-local"
+            return BackgroundSource(
+                **common,
+                fingerprint=canonical_snapshot_fingerprint(snapshot),
+                supported=False,
+                error="unsupported_remote_source" if raw else "unsupported_source",
+                message=(
+                    f"GNOME wallpaper uses unsupported '{scheme}' source; "
+                    "only local image files can be used as a background."
+                    if raw
+                    else "GNOME wallpaper snapshot does not expose an image URI."
+                ),
+            )
+        return resolve_local_background(
+            path,
+            kind="current_desktop",
+            provider=self.id,
+            snapshot=snapshot,
+            display_id=display_id,
+            parameters=dict(settings),
+        )
+
     def set_wallpaper(self, image_path: str, display: DisplayInfo) -> None:
+        self.require_capability(CAP_APPLY_WALLPAPER)
+        self._require_global_display(display)
         path = os.path.abspath(image_path)
         uri = f"file://{path}"
         try:
@@ -181,6 +267,8 @@ class GnomeBackend(WallpaperBackend):
             raise BackendError(f"Failed to set GNOME wallpaper: {exc}") from exc
 
     def restore_snapshot(self, snapshot: dict[str, Any], display: DisplayInfo) -> None:
+        self.require_capability(CAP_RESTORE_CONFIGURATION)
+        self._require_global_display(display)
         if not isinstance(snapshot, dict):
             raise BackendError("Invalid GNOME wallpaper snapshot")
         settings = snapshot.get("settings")

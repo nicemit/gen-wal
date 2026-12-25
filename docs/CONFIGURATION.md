@@ -268,6 +268,82 @@ genwal content enable
 
 ---
 
+## Background composition and auto-compose
+
+Phase 4 adds a source-independent background preference and opt-in scheduled
+auto-composition:
+
+```json
+{
+  "background": {
+    "kind": "generated"
+  },
+  "automation": {
+    "enabled": false,
+    "mode": "configured",
+    "delay_minutes": 60,
+    "check_interval_minutes": 15
+  }
+}
+```
+
+`background.kind` can be:
+
+- `"generated"` — use configured procedural image providers (default)
+- `"image_provider"` with `"image_provider": "<name>"` — use a specific image
+  provider
+- `"user_file"` with `"path": "/absolute/image.png"` — read-only local image
+  background
+- `"current_desktop"` — compose over the current desktop background (original
+  background preserved; see [WALLPAPER_SERVICE.md](WALLPAPER_SERVICE.md))
+
+Current-background composition depends on the active desktop backend's
+declared capabilities (`resolve_local_background`). Supported backends resolve
+their snapshot to a validated local image file; backends or wallpaper plugins
+that do not expose a local image (for example dynamic KDE plugins such as
+`org.kde.potd`, remote image URLs, or unsupported desktop integrations) report
+structured unsupported-source or `unsupported_capability` errors and are never
+flattened or replaced. See [WALLPAPER_SERVICE.md](WALLPAPER_SERVICE.md) for the
+capability model.
+
+Auto-compose is disabled by default, waits `delay_minutes` (default 60) after
+detecting an external wallpaper change, rechecks the desktop, and only
+automation applies the result. `automation.mode` selects what is applied:
+
+- `"configured"` (default) composes configured/saved content over the new
+  original background.
+- `"background_only"` refreshes the previously applied Gen-Wal wallpaper using
+  its exact saved content, palette snapshot and resolved layout. It requires a
+  valid previous Gen-Wal wallpaper content plan and returns a structured
+  `no_refresh_target` error otherwise; it never falls back to configured content.
+
+It uses a systemd user oneshot/timer instead of a daemon:
+
+```bash
+genwal auto-compose status
+genwal auto-compose enable                  # --mode configured|background_only --delay N --interval N --no-timer
+genwal auto-compose disable
+genwal auto-compose check --json
+```
+
+`genwal automation` is an alias. See [AUTOMATION.md](AUTOMATION.md) for the
+state machine, stale-job/race/crash recovery, and safety details.
+
+## MCP server (optional)
+
+The optional MCP server exposes wallpaper and content tools to AI agents over
+stdio. It requires `mcp>=2,<3`; the base install works without it:
+
+```bash
+pip install -r requirements-mcp.txt
+genwal mcp
+```
+
+See [MCP.md](MCP.md) for client configuration, tools, resource templates,
+input limits, workflows, and security/privacy guarantees.
+
+---
+
 ## Scheduling
 
 ```bash
@@ -307,6 +383,11 @@ genwal schedule show           # Full systemd debug output
 | `genwal content enable [provider]` | Opt an existing config into a content source |
 | `genwal content init` | Create the starter local goals file |
 | `genwal content providers` | List registered content providers |
+| `genwal auto-compose status` | Show auto-compose config/state (`automation` alias) |
+| `genwal auto-compose enable` | Enable auto-compose and install user timer |
+| `genwal auto-compose disable` | Disable auto-compose and remove user timer |
+| `genwal auto-compose check` | Run one external-change check (`--json`, `--display`) |
+| `genwal mcp` | Run optional stdio MCP server (requires `requirements-mcp.txt`) |
 | `genwal providers list` | List all registered providers |
 | `genwal seed` | Inspect the active deterministic seed |
 | `genwal doctor` | Diagnose paths and config health |

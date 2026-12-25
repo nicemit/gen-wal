@@ -289,15 +289,45 @@ configuration.
 - Content JSON is versioned; future schema migrations can extend
   `migrate_document()`.
 
+## MCP content tools
+
+Phase 4 adds an optional stdio MCP server (`genwal mcp`, see
+[MCP.md](MCP.md)). Content is exposed through thin handlers over
+`ContentService`:
+
+- `list_content(types, include_done, limit)`
+- `get_content(item_id, include_done, types, limit)`
+- `add_content(text, type, id, done)`
+- `update_content(item_id, text, type, done)`
+- `remove_content(item_id)`
+- `set_content_done(item_id, done)`
+- `list_content_sources()` (read-only; provider option values are not exposed)
+
+They reuse the same models, validation, provider registry, and atomic locked
+store as the CLI. `done` remains display-only, and there are no task-management
+features.
+
 ## Current limitations
 
-Phase 3 added the composition and visual rendering engine; see
-[COMPOSITION.md](COMPOSITION.md). Not included yet:
+Phases 3–4 added the composition engine, catalog, current-background
+composition, automation, and optional MCP server; see
+[COMPOSITION.md](COMPOSITION.md), [WALLPAPER_SERVICE.md](WALLPAPER_SERVICE.md),
+[AUTOMATION.md](AUTOMATION.md), and [MCP.md](MCP.md). Not included yet:
 
-- No MCP server or GUI; `ContentService` and `WallpaperService` are the shared
-  service boundary for future consumers.
+- No GUI; `ContentService` and `WallpaperService` remain the shared service
+  boundary for CLI and MCP consumers.
 - No external content integrations (Todoist remains the first candidate).
 - No user-plugin filesystem discovery for content providers.
 - No task-management workflows; `done` is display-only.
 - No per-display wallpaper composition or multi-monitor layout splitting yet;
-  generation targets the primary display resolution.
+  generation targets the selected/primary display resolution. Backends without
+  `multiple_displays` capability reject non-primary display selection with a
+  structured `unsupported_capability` error.
+- Background-only refresh is implemented at the service, CLI, MCP and
+  automation layers (`WallpaperService.refresh_wallpaper()`, `genwal refresh`,
+  MCP `refresh_wallpaper`, and `automation.mode: "background_only"`),
+  preserving the exact saved content snapshot, palette and resolved layout.
+  Content-plan migration for pre-Phase-5 entries is not implemented.
+- Dynamic wallpaper plugins (for example `org.kde.potd`), remote image
+  sources, and missing backend capabilities are detected/reported as
+  unsupported rather than composed over or replaced.

@@ -1,0 +1,322 @@
+# Gen-Wal MCP Server (Phase 4)
+
+Gen-Wal can expose its wallpaper and content services to AI agents through the
+official Python MCP SDK (`mcp>=2,<3`). The server is a thin, local stdio
+process: it validates transport-level input limits, delegates to
+`WallpaperService` and `ContentService`, and returns structured JSON results.
+
+MCP support is **optional**. Base Gen-Wal installs, the CLI, and all existing
+tests work without the `mcp` package.
+
+## Install
+
+```bash
+pip install -r requirements-mcp.txt     # installs mcp>=2,<3
+# or
+pip install 'mcp>=2,<3'
+```
+
+Run the server over stdio:
+
+```bash
+genwal mcp
+```
+
+`genwal mcp` uses the MCP SDK's stdio transport only. It exposes no HTTP,
+WebSocket, or network listener, and writes server diagnostics to stderr. If
+the optional package is missing, `genwal mcp` exits with code `1` and prints an
+install hint.
+
+### OpenCode
+
+Add a local MCP server entry to your OpenCode config (`opencode.json`):
+
+```json
+{
+  "mcp": {
+    "genwal": {
+      "type": "local",
+      "command": ["genwal", "mcp"],
+      "enabled": true
+    }
+  }
+}
+```
+
+If Gen-Wal and its MCP dependency live in a virtual environment, point
+`command` at that environment's `genwal` or Python executable.
+
+### Other MCP clients
+
+Any client that supports stdio MCP servers can launch `genwal mcp`. For
+example:
+
+```json
+{
+  "mcpServers": {
+    "genwal": {
+      "command": "genwal",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+## Design guarantees
+
+- **Separated operations**: generation, preview, and composition never apply a
+  wallpaper or mutate the desktop. Applying is an explicit `set_wallpaper`
+  call with a catalog wallpaper ID, and it never regenerates the image.
+- **Safe restore**: `unset_wallpaper` restores the saved original desktop
+  snapshot (plugin identity, parameters, and settings) only while Gen-Wal's
+  tracked wallpaper is still active. External changes are left untouched.
+- **Transient vs. saved content**: passing `title`, `items`, or `types` (or
+  `content_mode: "transient"`) builds an in-memory content document for that
+  request only. It never writes or modifies `content.json`. `content_mode:
+  "saved"` (the default when no transient fields are given) uses configured
+  content sources.
+- **Current background**: `compose_current_wallpaper` always composes over the
+  original desktop background, never over a previous Gen-Wal output. Repeated
+  compositions keep producing new catalog IDs over the same original source.
+  External wallpaper changes are detected and become the new original source.
+- **Structured results**: successful calls return structured JSON with
+  `ok: true`, wallpaper ID, image path, resolution, preset, content summary,
+  background metadata, and generation/application statuses. Failures return
+  `{"ok": false, "error": "<code>", "message": "..."}` instead of crashing the
+  server.
+
+## Tools
+
+### Wallpaper tools
+
+| Tool | Purpose |
+| :--- | :--- |
+| `get_wallpaper` | Get a catalog wallpaper by ID, or current wallpaper/desktop status when `wallpaper_id` is omitted. |
+| `create_wallpaper` | Generate and catalog a wallpaper without applying it. Supports saved content, transient content, presets, preferences, background selection, resolution, and display. |
+| `preview_wallpaper` | Preview an existing wallpaper ID without regenerating it, or render a new preview. Returns structured JSON plus an MCP image content block (JPEG). Never applies. |
+| `set_wallpaper` | Apply an existing catalog wallpaper by ID. Does not regenerate and preserves the original desktop configuration for restore. |
+| `unset_wallpaper` | Restore the original desktop wallpaper configuration. Returns a safe no-op result when no Gen-Wal state exists or the desktop changed externally. |
+| `get_display_info` | List connected displays, resolutions, primary/selected display, and backend capabilities. Selecting a display the backend cannot address returns `unsupported_capability`. |
+| `get_wallpaper_preferences` | Read composition, resolution, background, automation (including mode), and preset preferences. Never returns AI/provider API keys or other secrets. |
+| `set_wallpaper_preferences` | Validate and persist whitelisted preference updates. Secrets, content source configuration, and other config fields cannot be written through this tool. |
+| `list_presets` | List available composition presets and their visual settings. |
+| `get_current_background` | Read-only inspection of the active background, original source, effective source, ownership, capabilities, and desktop snapshot. Unsupported dynamic wallpaper plugins, remote sources, and missing backend capabilities return a structured error and are never modified. |
+| `compose_current_wallpaper` | Compose content over the current original background, save a new catalog wallpaper ID, and do not apply it. |
+| `refresh_wallpaper` | Refresh an existing catalog wallpaper's exact saved content, palette, typography and layout over a new background. Accepts optional `background` and `display`; saves a new catalog ID with image/metadata resource URIs and never applies it. |
+
+### Content tools
+
+| Tool | Purpose |
+| :--- | :--- |
+| `get_content` | Get one local content item by `item_id`, or resolve the content document used for compositions (with optional type/done/limit filters). |
+| `list_content` | List editable items from the local content store with optional type, done, and limit filters. |
+| `update_content` | Update `text`, `type`, and/or `done` for a local content item. |
+| `add_content` | Add an item (`text`, optional `type`, `id`, `done`) to the local content store. |
+| `remove_content` | Remove a local content item by ID. |
+| `set_content_done` | Set the display-only `done` flag on a local content item. |
+| `list_content_sources` | List configured content sources and registered providers (read-only; provider option values are not exposed). |
+
+Content tools reuse the Phase 2 content models, validation, provider registry,
+and atomic locked local store. `done` is display-only; there are no task
+management features.
+
+### Key input shapes
+
+`create_wallpaper` and `compose_current_wallpaper` (and `preview_wallpaper` for
+new previews) accept:
+
+```json
+{
+  "title": "Optional transient title",
+  "items": ["Text item", {"text": "Typed item", "type": "reminder"}],
+  "types": ["goal", "reminder"],
+  "content_mode": "saved",
+  "preset": "editorial",
+  "preferences": {
+    "show_title": true,
+    "include_done": false,
+    "max_items": 6,
+    "typography": {},
+    "safe_area": {},
+    "contrast": {}
+  },
+  "background": {"kind": "generated"},
+  "resolution": {"width": 2560, "height": 1440},
+  "display": null
+}
+```
+
+- `content_mode`: `"saved"` or `"transient"`. Supplying `title`/`items`/`types`
+  implies transient mode and cannot be combined with `content_mode: "saved"`.
+- `resolution`: `{"width": W, "height": H}`, `"WxH"`, or explicit `width` and
+  `height`. Do not combine `resolution` with `width`/`height`.
+- `display`: a display ID, name, or index selector; its native resolution is
+  used when no explicit resolution is given.
+- `preferences` override composition fields for that request only:
+  `preset`, `show_title`, `include_done`, `max_items`, `typography`,
+  `safe_area`, `contrast`, `layout`, `theme`.
+
+Background request kinds:
+
+```json
+{"kind": "generated"}
+{"kind": "image_provider", "image_provider": "mesh"}
+{"kind": "user_file", "path": "/absolute/path/wallpaper.png"}
+{"kind": "current_desktop"}
+```
+
+Image files must be local JPEG, PNG, or WEBP files within the size and pixel
+limits (50 MiB / 50 megapixels). Remote image URLs are rejected.
+
+### Input limits and validation
+
+The MCP boundary enforces conservative limits in addition to service
+validation:
+
+- At most 100 transient items and 20 type names.
+- Title at most 300 characters; item text at most 2000 characters; item IDs
+  at most 80 characters; type names at most 40 characters.
+- Transient content payload at most 128 KiB; preference payloads at most
+  64 KiB.
+- Wallpaper IDs must match `wp_<16 hex>`; path traversal and malformed IDs are
+  rejected with `invalid_wallpaper_id`.
+- Unknown item fields, null bytes, unknown preference fields, invalid presets,
+  oversized resolutions, disallowed background kinds, and unsupported desktop
+  sources are rejected with structured errors.
+
+## Resources
+
+For catalog wallpapers, the server exposes resource templates:
+
+| URI | MIME type | Content |
+| :--- | :--- | :--- |
+| `genwal://wallpapers/{wallpaper_id}/image` | `image/jpeg` | The catalog JPEG image bytes. |
+| `genwal://wallpapers/{wallpaper_id}/metadata` | `application/json` | The catalog metadata JSON (IDs, paths, resolution, preset, content summary, background metadata, statuses). |
+
+Both templates validate the wallpaper ID and require an existing catalog entry.
+
+## Typical workflows
+
+### Transient content, preview, then apply
+
+1. `create_wallpaper` with `title`/`items` and optionally `preset`.
+2. Inspect the returned `wallpaper_id`, `image_path`, `resolution`,
+   `content_summary`, and statuses.
+3. Optionally `preview_wallpaper` with `wallpaper_id` to get an image content
+   block without regenerating or applying.
+4. `set_wallpaper` with that `wallpaper_id` to apply it.
+5. `unset_wallpaper` to restore the captured original background.
+
+### Saved content
+
+1. Use the content tools (`list_content`, `add_content`, `update_content`,
+   `set_content_done`, `remove_content`) or `genwal content ...` to edit local
+   content.
+2. `create_wallpaper` with `content_mode: "saved"` (or no transient fields).
+3. Apply by ID with `set_wallpaper`.
+
+### Compose over the current desktop background
+
+1. `get_current_background` to verify the source is supported.
+2. `compose_current_wallpaper` with saved or transient content. A new
+   wallpaper ID is saved and is **not** applied.
+3. `set_wallpaper` with the new ID when ready.
+4. Future `compose_current_wallpaper` calls continue to use the original
+   background, even while a Gen-Wal composition is active.
+
+### Background-only refresh
+
+1. Create/apply a wallpaper (or use an existing catalog wallpaper ID).
+2. Optionally change the desktop background externally, or pass an explicit
+   `background` object to `refresh_wallpaper`.
+3. Call `refresh_wallpaper` with the source `wallpaper_id` (and optional
+   `display`). The service preserves the exact saved content snapshot, palette,
+   typography and resolved layout, saves a **new** wallpaper ID, and returns
+   the new image/metadata resource URIs. It never applies automatically and
+   never reads or mutates the saved content store.
+4. Apply the new ID explicitly with `set_wallpaper` when ready.
+
+## Background sources and desktop support
+
+See [WALLPAPER_SERVICE.md](WALLPAPER_SERVICE.md) for the full desktop backend
+capability model, background source model, and restore semantics. Gen-Wal is
+desktop-agnostic; each backend declares which capabilities it supports.
+
+Backends report a `capabilities` map with these keys:
+`read_current_wallpaper`, `resolve_local_background`, `apply_wallpaper`,
+`restore_configuration`, `display_info`, and `multiple_displays`. Operations
+that require an unavailable capability return a structured
+`unsupported_capability` error with `capability` (and backend id) instead of
+silently falling back.
+
+- **KDE Plasma**:
+  - Supported: `org.kde.image` with a local file (`file://...` or absolute
+    path). The snapshot preserves the plugin identity, cleaned parameters, and
+    the original `raw_parameters` for restore.
+  - Unsupported: dynamic wallpaper plugins such as `org.kde.potd` return
+    `unsupported_wallpaper_plugin`; remote `org.kde.image` URLs return
+    `unsupported_remote_source`; missing/invalid images return
+    `missing_file`, `invalid_image`, or related codes. Gen-Wal never flattens
+    or replaces dynamic plugin configurations and never modifies provider
+    files.
+  - Multi-display support is advertised only when `kscreen-doctor` is
+    available; without it KDE falls back to Plasma's primary/global screen 0
+    and reports `multiple_displays: false`.
+- **GNOME**: local `file://`/absolute image URIs are supported; remote URIs
+  return `unsupported_remote_source`. GNOME applies one global wallpaper, so
+  it reports `multiple_displays: false`; selecting a secondary display for
+  apply, compose, restore, current-background inspection, or display
+  selection returns `unsupported_capability`.
+- **Future backends**: declare only implemented capabilities. The base
+  implementation defaults undeclared capabilities to `false`. Backends whose
+  snapshots do not expose a local image return structured unsupported errors
+  instead of being assumed composable.
+
+## Automation (scheduled composition)
+
+Scheduled auto-compose is separate from MCP and drives the same services. It
+is disabled by default and uses a lightweight systemd user timer. It supports
+`configured` and `background_only` modes; `refresh_wallpaper` exposes the same
+background-only refresh operation manually. See [AUTOMATION.md](AUTOMATION.md).
+
+## Security and privacy
+
+- **Local stdio only**: no network listener or custom JSON-RPC server; `mcp`
+  SDK is imported lazily. `genwal mcp` fails clearly without the optional
+  package.
+- **No arbitrary execution**: MCP exposes no shell, provider-installation, or
+  raw config-file editing tools. Preferences updates are whitelisted.
+- **Managed outputs**: generated wallpapers are written only to the Gen-Wal
+  catalog under the XDG state directory. Image paths supplied as user
+  backgrounds are validated read-only and never modified.
+- **Secrets stay private**: `get_wallpaper_preferences` and preference writes
+  never expose or modify `ai`, LLM, Hugging Face, or provider secrets. Provider
+  option values are not returned by `list_content_sources`.
+- **Personal content stays local**: saved and transient content is rendered
+  locally by the composition engine. Personal content is never included in
+  provider environment signals or sent to external image generation. With
+  configured content sources, the external AI quote provider is skipped.
+- **Read-only operations do not mutate the desktop**: `get_*`, `list_*`,
+  `create_wallpaper`, `preview_wallpaper`, `compose_current_wallpaper`,
+  `refresh_wallpaper`, `list_presets`, and all content read tools never apply
+  wallpapers or change desktop configuration.
+- **Restore safety**: `unset_wallpaper` restores only when Gen-Wal's tracked
+  wallpaper is still active; external changes win.
+
+## Error codes
+
+Common structured error codes include:
+
+- `invalid_input`, `payload_too_large`, `invalid_resolution`
+- `invalid_wallpaper_id`, `wallpaper_not_found`
+- `invalid_content`, `content_not_found`
+- `missing_file`, `invalid_image`, `image_too_large`, `unsupported_format`
+- `unsupported_desktop`, `unsupported_capability`, `display_not_found`,
+  `backend_error`
+- `unsupported_wallpaper_plugin`, `unsupported_remote_source`,
+  `unsupported_source`
+- `content_plan_unavailable`, `invalid_content_plan`
+- `state_error`, `io_error`, `apply_failed`, `job_cancelled`
+
+Every error result includes a non-empty `message`; resource reads raise an MCP
+error containing the code and message.

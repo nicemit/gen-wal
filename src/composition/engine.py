@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from PIL import Image, ImageDraw
 
@@ -1447,18 +1447,43 @@ def _prepare_background(
     prefs: CompositionPreferences,
     palette: dict[str, Any],
     align: str,
-) -> tuple[Image.Image, RGB, RGB, float, str, float]:
-    """Apply scrim/contrast treatment; return canvas, text, accent, ratio, tone, veil."""
+    reference: Mapping[str, Any] | None = None,
+) -> tuple[Image.Image, RGB, RGB, float, str, float, dict[str, Any]]:
+    """Apply scrim/contrast treatment and return rendered foreground state.
+
+    When *reference* is a prior composition metadata snapshot, its resolved
+    tone, text color and accent color are preserved. Only the minimum contrast
+    adjustment needed for the new background is applied.
+    """
     contrast = prefs.contrast
     base_rgb = background.convert("RGB")
     boxes = plan.content_boxes() or [
         (plan.safe.left, plan.safe.top, plan.safe.right, plan.safe.bottom)
     ]
-    tone = _tone_for(spec, contrast, base_rgb, boxes)
+    reference_meta = reference if isinstance(reference, Mapping) else {}
+    reference_contrast = reference_meta.get("contrast")
+    if not isinstance(reference_contrast, Mapping):
+        reference_contrast = {}
+    reference_tone = reference_contrast.get("tone")
+    if reference_tone in ("dark", "light"):
+        tone = str(reference_tone)
+    else:
+        tone = _tone_for(spec, contrast, base_rgb, boxes)
+
     palette_text = parse_color(
         palette.get("text_color", palette.get("text")), default=(245, 245, 240)
     )
-    accent = _accent_for_palette(palette, spec)
+    preserved_text: RGB | None = None
+    if reference_meta.get("text_color") is not None:
+        preserved_text = parse_color(reference_meta.get("text_color"), default=palette_text)
+    if reference_meta.get("accent_color") is not None:
+        accent = parse_color(
+            reference_meta.get("accent_color"),
+            default=_accent_for_palette(palette, spec),
+        )
+    else:
+        accent = _accent_for_palette(palette, spec)
+
     strength = (
         contrast.scrim if contrast.scrim is not None else spec.scrim_strength
     )
@@ -1484,7 +1509,9 @@ def _prepare_background(
             if relative_luminance(palette_text) <= 0.35
             else standard
         )
-    if not contrast.enabled:
+    if preserved_text is not None:
+        text_color = preserved_text
+    elif not contrast.enabled:
         text_color = palette_text
     else:
         text_color = candidate
@@ -1531,6 +1558,7 @@ def _prepare_background(
     )
     ratio = contrast_against_gray(text_color, final_worst)
     accent_target = max(3.0, min(target_ratio, target_ratio * 0.8))
+    accent_before = accent
     if contrast.enabled:
         accent = ensure_accent_contrast(
             accent,
@@ -1538,7 +1566,15 @@ def _prepare_background(
             accent_target,
             light_text=(tone == "dark"),
         )
-    return canvas, text_color, accent, ratio, tone, applied_veil
+    adjustments = {
+        "accent_adjusted": tuple(accent) != tuple(accent_before),
+        "veil_opacity": float(applied_veil),
+        "reference_veil_opacity": float(
+            reference_contrast.get("veil_opacity", 0.0) or 0.0
+        ),
+        "text_color_preserved": preserved_text is not None,
+    }
+    return canvas, text_color, accent, ratio, tone, applied_veil, adjustments
 
 
 def plan_alignment(plan: LayoutPlan) -> str:
@@ -1803,6 +1839,101 @@ def _draw_foreground_frame(
     )
 
 
+_LAYOUT_COMPARE_KEYS = (
+    "preset",
+    "canvas",
+    "safe_area",
+    "content_rect",
+    "columns",
+    "items_total",
+    "items_rendered",
+    "items",
+    "title_box",
+    "title_omitted",
+    "truncated",
+    "dropped_items",
+    "font_sizes",
+    "typography",
+    "fonts_used",
+)
+
+
+def _replay_plan(planner: _Planner, reference: Mapping[str, Any]) -> LayoutPlan | None:
+    """Reconstruct the original resolved layout plan when possible."""
+    try:
+        font_sizes = reference.get("font_sizes")
+        if not isinstance(font_sizes, Mapping):
+            return None
+        body_size = font_sizes.get("body")
+        columns = reference.get("columns")
+        if (
+            isinstance(body_size, bool)
+            or not isinstance(body_size, int)
+            or body_size <= 0
+            or isinstance(columns, bool)
+            or not isinstance(columns, int)
+            or columns <= 0
+        ):
+            return None
+        reference_items = reference.get("items")
+        if not isinstance(reference_items, list):
+            return None
+        raw_indexes: list[int] = []
+        any_truncated = False
+        line_caps: list[int] = []
+        for item in reference_items:
+            if not isinstance(item, Mapping):
+                continue
+            index = item.get("index")
+            if isinstance(index, int) and not isinstance(index, bool) and index >= 1:
+                raw_indexes.append(index - 1)
+            if item.get("truncated"):
+                any_truncated = True
+            lines = item.get("lines")
+            if isinstance(lines, int) and not isinstance(lines, bool) and lines > 0:
+                line_caps.append(lines)
+        item_indexes: list[int] | None = None
+        if raw_indexes:
+            unique = sorted({idx for idx in raw_indexes if 0 <= idx < len(planner.items)})
+            if len(unique) < len(planner.items):
+                item_indexes = unique
+        elif len(planner.items) > 0 and reference.get("items_rendered") == 0:
+            item_indexes = []
+        max_lines = max(line_caps) if any_truncated and line_caps else None
+        title_enabled = not bool(reference.get("title_omitted", False))
+        plan = planner._build_plan_at(
+            body_size,
+            columns,
+            title_enabled=title_enabled,
+            max_lines_per_item=max_lines,
+            item_indexes=item_indexes,
+        )
+        if reference.get("truncated"):
+            plan.truncated = True
+        if reference.get("title_omitted"):
+            plan.title_omitted = True
+        dropped_ids = reference.get("dropped_items")
+        if isinstance(dropped_ids, list):
+            wanted = {str(item_id) for item_id in dropped_ids}
+            if wanted:
+                plan.dropped_items = [
+                    item for item in planner.items if item.id in wanted
+                ]
+        return plan
+    except Exception:
+        return None
+
+
+def _layout_deviations(
+    reference: Mapping[str, Any], metadata: Mapping[str, Any]
+) -> list[str]:
+    deviations: list[str] = []
+    for key in _LAYOUT_COMPARE_KEYS:
+        if reference.get(key) != metadata.get(key):
+            deviations.append(key)
+    return deviations
+
+
 class CompositionEngine:
     """Render a ContentDocument onto a background using a visual preset."""
 
@@ -1813,8 +1944,14 @@ class CompositionEngine:
         palette: dict[str, Any] | None,
         preferences: CompositionPreferences,
         resolution: tuple[int, int] | None = None,
+        *,
+        render_context: Mapping[str, Any] | None = None,
     ) -> CompositionResult:
         palette = dict(palette or {})
+        context = dict(render_context) if isinstance(render_context, Mapping) else {}
+        reference_layout = context.get("layout_snapshot")
+        if not isinstance(reference_layout, Mapping):
+            reference_layout = None
         width, height = resolution if resolution is not None else background.size
         width, height = int(width), int(height)
         if width <= 0 or height <= 0:
@@ -1825,7 +1962,11 @@ class CompositionEngine:
 
         spec = get_preset(preferences.preset)
         planner = _Planner(document, preferences, spec, width, height)
-        plan = planner.build()
+        plan = None
+        if reference_layout is not None:
+            plan = _replay_plan(planner, reference_layout)
+        if plan is None:
+            plan = planner.build()
         if plan is None:
             return CompositionResult(
                 image=base_rgb,
@@ -1844,13 +1985,22 @@ class CompositionEngine:
         # Fix alignment used by background treatment using geometry true align.
         plan_spec = plan.spec
         alignment = planner.styles.align
-        canvas, text_rgb, accent, achieved_contrast, tone, veil = _prepare_background(
+        (
+            canvas,
+            text_rgb,
+            accent,
+            achieved_contrast,
+            tone,
+            veil,
+            adjustments,
+        ) = _prepare_background(
             base_rgb,
             plan,
             plan_spec,
             preferences,
             palette,
             alignment,
+            reference=reference_layout,
         )
 
         draw = ImageDraw.Draw(canvas, "RGBA")
@@ -1950,6 +2100,33 @@ class CompositionEngine:
             preferences,
             final_worst_contrast=achieved_contrast,
         )
+        if reference_layout is not None:
+            deviations = _layout_deviations(reference_layout, metadata)
+            ref_contrast = reference_layout.get("contrast")
+            if not isinstance(ref_contrast, Mapping):
+                ref_contrast = {}
+            reference_veil = float(ref_contrast.get("veil_opacity", 0.0) or 0.0)
+            applied_veil = float(adjustments.get("veil_opacity", veil) or 0.0)
+            accent_changed = bool(adjustments.get("accent_adjusted"))
+            veil_delta = applied_veil - reference_veil
+            contrast_adjusted = bool(
+                accent_changed or abs(veil_delta) > 0.0005
+            )
+            metadata["refresh"] = {
+                "layout_reused": not deviations,
+                "layout_deviations": deviations,
+                "palette_reused": True,
+                "contrast_adjusted": contrast_adjusted,
+                "contrast_adjustment": {
+                    "veil_opacity": round(applied_veil, 4),
+                    "reference_veil_opacity": round(reference_veil, 4),
+                    "veil_delta": round(veil_delta, 4),
+                    "accent_changed": accent_changed,
+                    "text_color_preserved": bool(
+                        adjustments.get("text_color_preserved")
+                    ),
+                },
+            }
         return CompositionResult(image=final_rgb, metadata=metadata)
 
     @staticmethod
@@ -2093,8 +2270,15 @@ def render_document(
     palette: dict[str, Any] | None,
     preferences: CompositionPreferences,
     resolution: tuple[int, int] | None = None,
+    *,
+    render_context: Mapping[str, Any] | None = None,
 ) -> CompositionResult:
     """Convenience wrapper around :class:`CompositionEngine`."""
     return CompositionEngine().render(
-        background, document, palette, preferences, resolution
+        background,
+        document,
+        palette,
+        preferences,
+        resolution,
+        render_context=render_context,
     )

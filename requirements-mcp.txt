@@ -1,0 +1,3 @@
+# Optional dependencies for `genwal mcp` (official Python MCP SDK v2).
+# The base Gen-Wal install works without these packages.
+mcp>=2,<3

@@ -10,7 +10,11 @@ def set_wallpaper(image_path: str):
     from src.services.wallpaper_service import WallpaperService
 
     service = WallpaperService()
-    result = service.apply_file(image_path)
+    wallpaper_id = service.catalog_wallpaper_id_for_image(image_path)
+    if wallpaper_id:
+        result = service.apply_wallpaper(wallpaper_id)
+    else:
+        result = service.apply_file(image_path)
     if result.applied:
         print(f"✅ OS Wallpaper updated: file://{os.path.abspath(result.path)}")
     elif result.error == "unsupported_desktop":

@@ -12,7 +12,14 @@ _LAZY = {
     "ApplyResult": ("src.services.models", "ApplyResult"),
     "UnsetResult": ("src.services.models", "UnsetResult"),
     "WallpaperStatus": ("src.services.models", "WallpaperStatus"),
+    "ComposeResult": ("src.services.models", "ComposeResult"),
+    "RefreshResult": ("src.services.models", "RefreshResult"),
     "StateStore": ("src.services.state", "StateStore"),
+    "WallpaperCatalog": ("src.services.wallpaper_catalog", "WallpaperCatalog"),
+    "AutomationService": (
+        "src.services.automation_service",
+        "AutomationService",
+    ),
 }
 
 

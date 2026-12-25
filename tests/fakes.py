@@ -4,7 +4,16 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from src.desktop.base import BackendError, WallpaperBackend
+from src.desktop.base import (
+    CAP_APPLY_WALLPAPER,
+    CAP_DISPLAY_INFO,
+    CAP_MULTIPLE_DISPLAYS,
+    CAP_READ_CURRENT_WALLPAPER,
+    CAP_RESOLVE_LOCAL_BACKGROUND,
+    CAP_RESTORE_CONFIGURATION,
+    BackendError,
+    WallpaperBackend,
+)
 from src.desktop.models import DisplayInfo
 
 
@@ -15,8 +24,19 @@ def plain_snapshot(path: str) -> dict[str, Any]:
 class FakeBackend(WallpaperBackend):
     id = "fake"
     label = "Fake desktop"
+    CAPABILITIES = {
+        CAP_READ_CURRENT_WALLPAPER: True,
+        CAP_RESOLVE_LOCAL_BACKGROUND: True,
+        CAP_APPLY_WALLPAPER: True,
+        CAP_RESTORE_CONFIGURATION: True,
+        CAP_DISPLAY_INFO: True,
+        CAP_MULTIPLE_DISPLAYS: True,
+    }
 
-    def __init__(self, displays=None, initial=None):
+    def __init__(self, displays=None, initial=None, capabilities=None):
+        self._capability_overrides = {
+            str(key): bool(value) for key, value in (capabilities or {}).items()
+        }
         self.displays = displays or [
             DisplayInfo(
                 id="DISPLAY-1",
@@ -40,6 +60,13 @@ class FakeBackend(WallpaperBackend):
     @classmethod
     def is_available(cls, env=None) -> bool:
         return True
+
+    def get_capabilities(self) -> dict[str, bool]:
+        capabilities = super().get_capabilities()
+        overrides = getattr(self, "_capability_overrides", None)
+        if isinstance(overrides, dict):
+            capabilities.update(overrides)
+        return capabilities
 
     def get_displays(self) -> list[DisplayInfo]:
         return list(self.displays)

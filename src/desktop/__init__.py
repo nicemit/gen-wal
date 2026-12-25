@@ -1,40 +1,34 @@
-"""Desktop wallpaper backend selection."""
+"""Desktop wallpaper backend selection and capability model."""
 from __future__ import annotations
 
 import os
 from typing import Mapping
 
-from src.desktop.base import BackendError, WallpaperBackend
+from src.desktop.base import (
+    CAPABILITY_NAMES,
+    CAP_APPLY_WALLPAPER,
+    CAP_DISPLAY_INFO,
+    CAP_MULTIPLE_DISPLAYS,
+    CAP_READ_CURRENT_WALLPAPER,
+    CAP_RESOLVE_LOCAL_BACKGROUND,
+    CAP_RESTORE_CONFIGURATION,
+    BackendCapabilityError,
+    BackendError,
+    WallpaperBackend,
+    unavailable_capabilities,
+)
 from src.desktop.gnome import GnomeBackend
 from src.desktop.kde import KdePlasmaBackend
 from src.desktop.models import DisplayInfo
 from src.desktop.unsupported import UnsupportedBackend
 
+# Insertion order is the auto-detection preference order. Each backend owns
+# its own desktop-session detection in ``is_available`` so the registry stays
+# desktop-agnostic and new backends only need to be added here.
 BACKENDS = {
     "kde": KdePlasmaBackend,
     "gnome": GnomeBackend,
 }
-
-
-def is_kde_session(env: Mapping[str, str]) -> bool:
-    desktop = env.get("XDG_CURRENT_DESKTOP", "").strip()
-    if desktop:
-        return "KDE" in desktop.upper()
-    if env.get("KDE_FULL_SESSION", "").lower() in ("true", "1"):
-        return True
-    if env.get("KDE_SESSION_VERSION"):
-        return True
-    return False
-
-
-def is_gnome_session(env: Mapping[str, str]) -> bool:
-    desktop = env.get("XDG_CURRENT_DESKTOP", "")
-    lowered = desktop.lower()
-    return (
-        "gnome" in lowered
-        or "unity" in lowered
-        or "ubuntu" in lowered
-    )
 
 
 def detect_backend(
@@ -57,20 +51,22 @@ def detect_backend(
             return None
         return backend_cls(env_map)
 
-    # KDE Plasma is the primary target; GNOME is the secondary backend.
-    if is_kde_session(env_map):
-        if KdePlasmaBackend.is_available(env_map):
-            return KdePlasmaBackend(env_map)
-        return None
-    if is_gnome_session(env_map):
-        if GnomeBackend.is_available(env_map):
-            return GnomeBackend(env_map)
-        return None
+    for backend_cls in BACKENDS.values():
+        if backend_cls.matches_session(env_map) and backend_cls.is_available(env_map):
+            return backend_cls(env_map)
     return None
 
 
 __all__ = [
     "BACKENDS",
+    "CAPABILITY_NAMES",
+    "CAP_APPLY_WALLPAPER",
+    "CAP_DISPLAY_INFO",
+    "CAP_MULTIPLE_DISPLAYS",
+    "CAP_READ_CURRENT_WALLPAPER",
+    "CAP_RESOLVE_LOCAL_BACKGROUND",
+    "CAP_RESTORE_CONFIGURATION",
+    "BackendCapabilityError",
     "BackendError",
     "DisplayInfo",
     "GnomeBackend",
@@ -78,6 +74,5 @@ __all__ = [
     "UnsupportedBackend",
     "WallpaperBackend",
     "detect_backend",
-    "is_gnome_session",
-    "is_kde_session",
+    "unavailable_capabilities",
 ]

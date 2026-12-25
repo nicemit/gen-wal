@@ -24,6 +24,13 @@ class GenerationResult:
     preset: str = "minimal"
     composition: dict[str, Any] = field(default_factory=dict)
     created_at: str = ""
+    wallpaper_id: str = ""
+    content_mode: str = ""
+    content_summary: dict[str, Any] = field(default_factory=dict)
+    background: dict[str, Any] = field(default_factory=dict)
+    generation_status: str = "completed"
+    application_status: str = "not_applied"
+    refresh_of: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -39,7 +46,11 @@ class ApplyResult:
     previous_captured: bool = False
     preserved_previous: bool = False
     error: str | None = None
+    capability: str = ""
     message: str = ""
+    wallpaper_id: str = ""
+    background: dict[str, Any] = field(default_factory=dict)
+    original_background: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -52,7 +63,55 @@ class UnsetResult:
     backend: str = ""
     display_id: str = ""
     reason: str = ""
+    capability: str = ""
     message: str = ""
+    restored_snapshot: dict[str, Any] = field(default_factory=dict)
+    restored_plugin: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ComposeResult:
+    composed: bool
+    wallpaper_id: str = ""
+    path: str = ""
+    width: int = 0
+    height: int = 0
+    preset: str = "minimal"
+    content_summary: dict[str, Any] = field(default_factory=dict)
+    background: dict[str, Any] = field(default_factory=dict)
+    original_background: dict[str, Any] = field(default_factory=dict)
+    generation_status: str = "completed"
+    application_status: str = "not_applied"
+    applied: bool = False
+    error: str | None = None
+    message: str = ""
+    result: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class RefreshResult:
+    refreshed: bool
+    wallpaper_id: str = ""
+    path: str = ""
+    width: int = 0
+    height: int = 0
+    preset: str = "minimal"
+    content_summary: dict[str, Any] = field(default_factory=dict)
+    background: dict[str, Any] = field(default_factory=dict)
+    original_background: dict[str, Any] = field(default_factory=dict)
+    refresh_of: str = ""
+    generation_status: str = "completed"
+    application_status: str = "not_applied"
+    applied: bool = False
+    adjustments: dict[str, Any] = field(default_factory=dict)
+    message: str = ""
+    result: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -71,6 +130,7 @@ class WallpaperStatus:
     previous_path: str | None = None
     state_version: int = 1
     message: str = ""
+    capabilities: dict[str, bool] = field(default_factory=dict)
     displays: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:

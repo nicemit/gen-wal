@@ -75,6 +75,16 @@
         "width": 1920,
         "height": 1080
     },
+    "background": {
+        "kind": "generated"
+    },
+    "automation": {
+        "enabled": false,
+        "mode": "configured",
+        "delay_minutes": 60,
+        "check_interval_minutes": 15
+    },
+    "__automation_note__": "Optional auto-compose watches for external wallpaper changes after delay_minutes. mode 'configured' composes configured content; mode 'background_only' refreshes the previously applied Gen-Wal wallpaper with its exact saved content and composition over the new background. Disabled by default; run 'genwal auto-compose enable' to configure and install the user systemd timer.",
     "csv": {
         "file": "~/.local/share/genwal/quotes.csv"
     },

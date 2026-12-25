@@ -23,7 +23,16 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 from urllib.parse import unquote, urlparse
 
-from src.desktop.base import BackendError, WallpaperBackend
+from src.desktop.base import (
+    CAP_APPLY_WALLPAPER,
+    CAP_DISPLAY_INFO,
+    CAP_MULTIPLE_DISPLAYS,
+    CAP_READ_CURRENT_WALLPAPER,
+    CAP_RESOLVE_LOCAL_BACKGROUND,
+    CAP_RESTORE_CONFIGURATION,
+    BackendError,
+    WallpaperBackend,
+)
 from src.desktop.models import DisplayInfo
 
 KDESERVICE = "org.kde.plasmashell"
@@ -249,6 +258,14 @@ def _local_path_from_image(image: Any) -> str | None:
 class KdePlasmaBackend(WallpaperBackend):
     id = "kde"
     label = "KDE Plasma"
+    CAPABILITIES = {
+        CAP_READ_CURRENT_WALLPAPER: True,
+        CAP_RESOLVE_LOCAL_BACKGROUND: True,
+        CAP_APPLY_WALLPAPER: True,
+        CAP_RESTORE_CONFIGURATION: True,
+        CAP_DISPLAY_INFO: True,
+        CAP_MULTIPLE_DISPLAYS: True,
+    }
 
     def __init__(
         self,
@@ -260,18 +277,28 @@ class KdePlasmaBackend(WallpaperBackend):
         self._runner = runner
         self._which = which or shutil.which
 
+    def get_capabilities(self) -> dict[str, bool]:
+        capabilities = super().get_capabilities()
+        # Without kscreen-doctor only Plasma screen 0 is addressable; do not
+        # advertise per-display support that cannot be enumerated or verified.
+        capabilities[CAP_MULTIPLE_DISPLAYS] = bool(self._which("kscreen-doctor"))
+        return capabilities
+
     @classmethod
-    def is_available(cls, env: Mapping[str, str] | None = None) -> bool:
+    def matches_session(cls, env: Mapping[str, str] | None = None) -> bool:
         env_map = os.environ if env is None else env
         desktop = env_map.get("XDG_CURRENT_DESKTOP", "").strip()
         if desktop:
-            kde_session = "KDE" in desktop.upper()
-        else:
-            kde_session = (
-                env_map.get("KDE_FULL_SESSION", "").lower() in ("true", "1")
-                or bool(env_map.get("KDE_SESSION_VERSION"))
-            )
-        if not kde_session:
+            return "KDE" in desktop.upper()
+        return (
+            env_map.get("KDE_FULL_SESSION", "").lower() in ("true", "1")
+            or bool(env_map.get("KDE_SESSION_VERSION"))
+        )
+
+    @classmethod
+    def is_available(cls, env: Mapping[str, str] | None = None) -> bool:
+        env_map = os.environ if env is None else env
+        if not cls.matches_session(env_map):
             return False
         # gdbus is required to change the wallpaper via Plasma's DBus API.
         return bool(shutil.which("gdbus"))
@@ -342,6 +369,7 @@ class KdePlasmaBackend(WallpaperBackend):
         raise BackendError(f"Could not query Plasma wallpaper: {detail}")
 
     def query_wallpaper(self, screen: int) -> dict[str, Any]:
+        self.require_capability(CAP_READ_CURRENT_WALLPAPER)
         return self._query_wallpaper_raw(screen)
 
     def _set_wallpaper_raw(
@@ -375,6 +403,7 @@ class KdePlasmaBackend(WallpaperBackend):
         self._set_wallpaper_raw(plugin, params, screen)
 
     def get_displays(self) -> list[DisplayInfo]:
+        self.require_capability(CAP_DISPLAY_INFO)
         if self._which("kscreen-doctor"):
             try:
                 result = self._run(["kscreen-doctor", "-j"])
@@ -431,6 +460,7 @@ class KdePlasmaBackend(WallpaperBackend):
         ]
 
     def get_snapshot(self, display: DisplayInfo) -> dict[str, Any]:
+        self.require_capability(CAP_READ_CURRENT_WALLPAPER)
         raw = self._query_wallpaper_raw(display.index)
         plugin = str(raw.get("wallpaperPlugin") or "")
         defaults = {
@@ -453,7 +483,104 @@ class KdePlasmaBackend(WallpaperBackend):
             "screen": display.index,
             "plugin": plugin,
             "parameters": parameters,
+            # Complete non-plugin config as reported by Plasma. ``parameters``
+            # remains the cleaned set used by restore_snapshot for backward
+            # compatibility; raw_parameters preserves defaults and unknown
+            # future plugin keys alongside the plugin identity.
+            "raw_parameters": {
+                str(key): value
+                for key, value in raw.items()
+                if key != "wallpaperPlugin"
+            },
         }
+
+    def resolve_background(self, snapshot: dict[str, Any], display: DisplayInfo | None = None):
+        if not self.supports(CAP_RESOLVE_LOCAL_BACKGROUND):
+            return super().resolve_background(snapshot, display)
+        from src.backgrounds.models import BackgroundSource
+        from src.backgrounds.resolver import (
+            canonical_snapshot_fingerprint,
+            resolve_local_background,
+        )
+
+        if not isinstance(snapshot, dict):
+            return BackgroundSource(
+                kind="current_desktop",
+                provider=self.id,
+                display_id=getattr(display, "id", ""),
+                supported=False,
+                error="invalid_snapshot",
+                message="KDE wallpaper snapshot is invalid.",
+            )
+        plugin = str(snapshot.get("plugin") or snapshot.get("wallpaper_plugin") or "")
+        params = snapshot.get("parameters")
+        if params is None:
+            params = snapshot.get("params", {})
+        if not isinstance(params, dict):
+            params = {}
+        display_id = getattr(display, "id", "") or str(snapshot.get("display_id") or "")
+        common = dict(
+            kind="current_desktop",
+            provider=self.id,
+            display_id=display_id,
+            plugin=plugin or None,
+            snapshot=snapshot,
+        )
+        if not plugin:
+            return BackgroundSource(
+                **common,
+                fingerprint=canonical_snapshot_fingerprint(snapshot),
+                supported=False,
+                error="unsupported_source",
+                message="KDE Plasma snapshot does not identify a wallpaper plugin.",
+            )
+        if plugin != IMAGE_PLUGIN:
+            return BackgroundSource(
+                **common,
+                parameters=dict(params),
+                fingerprint=canonical_snapshot_fingerprint(snapshot),
+                supported=False,
+                error="unsupported_wallpaper_plugin",
+                message=(
+                    f"KDE Plasma wallpaper plugin '{plugin}' does not expose a "
+                    "static local image file. Gen-Wal will not flatten or replace "
+                    "dynamic wallpaper plugin configurations."
+                ),
+            )
+        image_value = params.get("Image")
+        if not isinstance(image_value, str) or not image_value:
+            return BackgroundSource(
+                **common,
+                parameters=dict(params),
+                fingerprint=canonical_snapshot_fingerprint(snapshot),
+                supported=False,
+                error="unsupported_source",
+                message="KDE Plasma org.kde.image wallpaper has no Image parameter.",
+            )
+        local_path = _local_path_from_image(image_value)
+        if local_path is None:
+            parsed = urlparse(image_value)
+            scheme = parsed.scheme or "non-local"
+            return BackgroundSource(
+                **common,
+                parameters=dict(params),
+                fingerprint=canonical_snapshot_fingerprint(snapshot),
+                supported=False,
+                error="unsupported_remote_source",
+                message=(
+                    f"KDE Plasma wallpaper image uses unsupported '{scheme}' "
+                    "source; only local image files can be used as a background."
+                ),
+            )
+        return resolve_local_background(
+            local_path,
+            kind="current_desktop",
+            provider=self.id,
+            snapshot=snapshot,
+            display_id=display_id,
+            plugin=plugin,
+            parameters=dict(params),
+        )
 
     def path_from_snapshot(self, snapshot: dict[str, Any]) -> str | None:
         if not isinstance(snapshot, dict):
@@ -467,6 +594,7 @@ class KdePlasmaBackend(WallpaperBackend):
         return _local_path_from_image(params.get("Image"))
 
     def set_wallpaper(self, image_path: str, display: DisplayInfo) -> None:
+        self.require_capability(CAP_APPLY_WALLPAPER)
         path = os.path.abspath(image_path)
         if not os.path.isfile(path):
             raise BackendError(f"Wallpaper image does not exist: {path}")
@@ -478,6 +606,7 @@ class KdePlasmaBackend(WallpaperBackend):
         )
 
     def restore_snapshot(self, snapshot: dict[str, Any], display: DisplayInfo) -> None:
+        self.require_capability(CAP_RESTORE_CONFIGURATION)
         if not isinstance(snapshot, dict):
             raise BackendError("Invalid KDE wallpaper snapshot")
         plugin = snapshot.get("plugin") or snapshot.get("wallpaper_plugin")
@@ -488,12 +617,21 @@ class KdePlasmaBackend(WallpaperBackend):
             params = snapshot.get("params", {})
         if not isinstance(params, dict):
             raise BackendError("KDE wallpaper snapshot parameters are invalid")
+        # Prefer the complete raw Plasma configuration when available so
+        # dynamic plugins (for example org.kde.potd) reopen with all original
+        # parameters, then overlay the cleaned values for backward compatibility.
+        raw_params = snapshot.get("raw_parameters")
+        source_params: dict[str, Any] = {}
+        if isinstance(raw_params, dict):
+            source_params.update(raw_params)
+        source_params.update(params)
         cleaned: dict[str, Any] = {}
-        for key, value in params.items():
-            if key in ("wallpaperPlugin",) or str(key).endswith("Default"):
+        for key, value in source_params.items():
+            key = str(key)
+            if key == "wallpaperPlugin":
                 continue
             if key == "Color" and isinstance(value, int):
                 value = f"#{value & 0xFFFFFFFF:08x}"
-            cleaned[str(key)] = value
+            cleaned[key] = value
         screen = int(snapshot.get("screen", display.index))
         self._set_wallpaper_raw(str(plugin), cleaned, screen)

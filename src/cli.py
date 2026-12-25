@@ -98,6 +98,25 @@ def main():
     # genwal unset
     subparsers.add_parser("unset", help="Restore the wallpaper that was active before Gen-Wal")
 
+    # genwal refresh
+    refresh_parser = subparsers.add_parser(
+        "refresh",
+        help="Refresh an existing wallpaper's content over a new background without applying it",
+        description=(
+            "Refresh an existing catalog wallpaper's exact saved content, "
+            "palette and layout over a new background without applying it."
+        ),
+    )
+    refresh_parser.add_argument(
+        "wallpaper_id", help="Catalog wallpaper ID to refresh (wp_<16 hex>)"
+    )
+    refresh_parser.add_argument(
+        "--display", default=None, help="Optional display id, name or index selector"
+    )
+    refresh_parser.add_argument(
+        "--json", action="store_true", help="Print machine-readable JSON"
+    )
+
     # genwal seed
     subparsers.add_parser("seed", help="Prints current active deterministic seed details")
 
@@ -111,6 +130,35 @@ def main():
 
     # genwal content
     add_content_parser(subparsers)
+
+    # genwal auto-compose
+    auto_parser = subparsers.add_parser(
+        "auto-compose",
+        aliases=["automation"],
+        help="Watch for external wallpaper changes and compose saved content",
+    )
+    auto_sub = auto_parser.add_subparsers(dest="subcommand")
+    auto_check = auto_sub.add_parser("check", help="Run one change check (for systemd timer)")
+    auto_check.add_argument("--display", default=None, help="Display selector")
+    auto_check.add_argument("--json", action="store_true", help="Print JSON result")
+    auto_enable = auto_sub.add_parser("enable", help="Enable auto-compose and install user timer")
+    auto_enable.add_argument(
+        "--mode",
+        choices=("configured", "background_only"),
+        default=None,
+        help="Automation mode: configured or background_only",
+    )
+    auto_enable.add_argument("--delay", type=int, default=None, help="Delay in minutes (default 60)")
+    auto_enable.add_argument("--interval", type=int, default=None, help="Check interval in minutes")
+    auto_enable.add_argument("--no-timer", action="store_true", help="Do not install systemd units")
+    auto_disable = auto_sub.add_parser("disable", help="Disable auto-compose and remove user timer")
+    auto_sub.add_parser("status", help="Show auto-compose configuration and state")
+
+    # genwal mcp (optional dependency; stdio transport only)
+    subparsers.add_parser(
+        "mcp",
+        help="Run the Gen-Wal MCP server over stdio (requires optional mcp package)",
+    )
 
     # genwal doctor
     subparsers.add_parser("doctor", help="Validation and environment checks")
@@ -281,6 +329,72 @@ def main():
             print(f"✅ {result.message}")
         else:
             print(result.message)
+    elif args.command == "refresh":
+        from src.backgrounds import BackgroundError
+        from src.content.models import ContentError
+        from src.desktop import BackendCapabilityError, BackendError
+        from src.services.creation import ContentPlanError
+        from src.services.state import StateError
+        from src.services.wallpaper_catalog import CatalogError
+        from src.services.wallpaper_service import WallpaperService
+
+        try:
+            result = WallpaperService().refresh_wallpaper(
+                args.wallpaper_id, display=args.display, log=False
+            )
+        except (
+            CatalogError,
+            ContentPlanError,
+            BackgroundError,
+            BackendCapabilityError,
+            BackendError,
+            ContentError,
+            StateError,
+            OSError,
+        ) as exc:
+            code = getattr(exc, "code", None)
+            message = getattr(exc, "message", None) or str(exc)
+            extra = {}
+            if isinstance(exc, BackendCapabilityError):
+                extra["capability"] = exc.capability
+                extra["backend"] = exc.backend
+            elif isinstance(exc, ContentError):
+                code = (
+                    "content_not_found"
+                    if "not found" in message.lower()
+                    else "invalid_content"
+                )
+            elif isinstance(exc, StateError):
+                code = "state_error"
+            elif isinstance(exc, OSError):
+                code = "io_error"
+            elif isinstance(exc, BackendError):
+                code = "backend_error"
+            code = str(code or "refresh_failed")
+            error_payload = {
+                "ok": False,
+                "error": code,
+                "message": str(message),
+            }
+            error_payload.update(extra)
+            if args.json:
+                print(json.dumps(error_payload, indent=2))
+            else:
+                print(f"❌ {message}", file=sys.stderr)
+            sys.exit(1)
+        payload = result.to_dict()
+        payload["ok"] = True
+        if args.json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print(
+                f"✅ Refreshed wallpaper: {result.wallpaper_id} "
+                f"(from {result.refresh_of})"
+            )
+            print(f"   Path: {result.path}")
+            print("   Not applied to the desktop.")
+            if result.adjustments.get("contrast_adjusted"):
+                print("   Contrast adjusted for readability.")
     elif args.command == "seed":
         config = load_config()
         theme_name = config.get("theme", "minimal")
@@ -518,6 +632,83 @@ register_provider("{args.type}", {class_name}, origin="user")
             
     elif args.command == "content":
         sys.exit(run_content_command(args))
+
+    elif args.command in ("auto-compose", "automation"):
+        from src.services.automation_service import (
+            AutomationService,
+            remove_systemd_units,
+            write_systemd_units,
+        )
+
+        automation = AutomationService()
+        sub = getattr(args, "subcommand", None) or "status"
+        if sub == "check":
+            result = automation.check(display=args.display, log=not args.json)
+            if args.json:
+                print(json.dumps(result, indent=2))
+            elif result.get("message"):
+                print(result["message"])
+        elif sub == "enable":
+            try:
+                cfg = automation.configure(
+                    enabled=True,
+                    mode=args.mode,
+                    delay_minutes=args.delay,
+                    check_interval_minutes=args.interval,
+                )
+            except Exception as exc:
+                print(f"❌ Could not enable auto-compose: {exc}")
+                sys.exit(1)
+            print(
+                "✅ Auto-compose enabled "
+                f"(mode {cfg['mode']}, delay {cfg['delay_minutes']} min, check every "
+                f"{cfg['check_interval_minutes']} min)."
+            )
+            if not args.no_timer:
+                cli_path = os.path.abspath(
+                    os.path.join(os.path.dirname(__file__), "..", "genwal")
+                )
+                write_systemd_units(cli_path, cfg["check_interval_minutes"])
+                subprocess.run(
+                    ["systemctl", "--user", "daemon-reload"],
+                    capture_output=True,
+                )
+                subprocess.run(
+                    [
+                        "systemctl",
+                        "--user",
+                        "enable",
+                        "--now",
+                        "gen-wal-auto-compose.timer",
+                    ],
+                    capture_output=True,
+                )
+                print("✅ Installed and started gen-wal-auto-compose.timer")
+        elif sub == "disable":
+            cfg = automation.configure(enabled=False)
+            subprocess.run(
+                [
+                    "systemctl",
+                    "--user",
+                    "disable",
+                    "--now",
+                    "gen-wal-auto-compose.timer",
+                ],
+                capture_output=True,
+            )
+            remove_systemd_units()
+            subprocess.run(
+                ["systemctl", "--user", "daemon-reload"],
+                capture_output=True,
+            )
+            print("✅ Auto-compose disabled and timer removed.")
+        else:
+            print(json.dumps(automation.status(), indent=2))
+
+    elif args.command == "mcp":
+        from src.mcp_server import run_stdio
+
+        sys.exit(run_stdio())
 
     elif args.command == "doctor":
         print("🩺 Running Gen-Wal Diagnostics...")

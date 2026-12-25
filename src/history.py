@@ -18,10 +18,15 @@ def list_history():
         print("No generation history found.")
         return
         
+    from src.services.wallpaper_service import WallpaperService
+
+    catalog_ids = WallpaperService().catalog_wallpaper_ids_for_images(files)
     print(f"Recent generations (latest first):")
     for i, path in enumerate(files):
         filename = os.path.basename(path)
-        print(f"  [{i}] {filename}")
+        wallpaper_id = catalog_ids.get(path, "")
+        suffix = f"  ({wallpaper_id})" if wallpaper_id else ""
+        print(f"  [{i}] {filename}{suffix}")
 
 def apply_history(index: int):
     files = get_history()

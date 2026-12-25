@@ -343,7 +343,9 @@ class TestInstallerOptionalParts(unittest.TestCase):
             timeout=60,
         )
         self.assertEqual(version.returncode, 0, output(version))
-        self.assertEqual(version.stdout.decode().strip(), "genwal 2.0.0")
+        from src.version import __version__
+
+        self.assertEqual(version.stdout.decode().strip(), f"genwal {__version__}")
 
 
 class TestInstallerPrompts(unittest.TestCase):

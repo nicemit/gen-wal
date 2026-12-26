@@ -432,7 +432,7 @@ genwal schedule show           # Full systemd debug output
 | Command | Description |
 | :--- | :--- |
 | `genwal run [--preset <name>]` | Generate, catalog and apply a wallpaper now; prints its catalog ID |
-| `genwal preview [--provider <name>] [--preset <name>]` | Generate and catalog to `/tmp/genwal_preview_*.jpg`; never applies |
+| `genwal preview [--provider <name>] [--preset <name>]` | Generate and catalog to `/tmp/genwal_preview_*.jpg`; never applies. `--provider` takes an AI service (`openrouter`, `pollinations`, ...), `local` or a pattern for this run only |
 | `genwal unset` | Restore the original desktop wallpaper (only while Gen-Wal's wallpaper is active) |
 | `genwal refresh <wallpaper_id>` | Background-only refresh into a new catalog ID; never applies (`--display`, `--json`) |
 | `genwal compose [--from <wallpaper_id>]` | Saved content over the current background, or over a catalog wallpaper's exact background and settings; new catalog ID, never applies (`--display`, `--json`) |
@@ -480,7 +480,7 @@ genwal schedule show           # Full systemd debug output
 | `genwal ai enable [--provider NAME]` | Use AI for images and, where supported, quotes (`--quotes-only`, `--images-only`, `--no-model-lookup`) |
 | `genwal ai disable` | Use local images and quotes again; keys are kept unless `--forget-key` |
 | `genwal mcp` | Run optional stdio MCP server (requires `requirements-mcp.txt`) |
-| `genwal providers list` | List all registered providers |
+| `genwal providers list` | List every image, quote and palette provider, AI services included, with their models and key state; `*` marks the ones in use |
 | `genwal providers create <image\|palette\|quote> <name>` | Scaffold a user provider |
 | `genwal seed` | Inspect the active deterministic seed |
 | `genwal doctor` | Diagnose paths and config health |

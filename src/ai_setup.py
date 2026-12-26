@@ -180,6 +180,30 @@ def quote_source(config: Mapping[str, Any]) -> str:
     return describe(info["label"], provider_models(ai, backend)["text"])
 
 
+def text_source(config: Mapping[str, Any]) -> str:
+    """The selected AI provider's text model and whether quotes use it."""
+    ai = _ai_block(config)
+    info = provider_info(active_backend(ai))
+    if not info["text"]:
+        return f"none ({info['label']} has no text model)"
+    source = describe(info["label"], provider_models(ai, info["name"])["text"])
+    if str(config.get("quote_provider", LOCAL_QUOTE_PROVIDER)) == "ai":
+        return f"{source} (writes the quotes)"
+    return f"{source} (not used; AI quotes are off)"
+
+
+def apply_image_choice(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Let ``image_provider`` name an AI provider (or ``local``) directly, for this run only."""
+    name = str(cfg.get("image_provider", ""))
+    if name in IMAGE_BACKENDS:
+        normalize_ai_config(cfg)
+        cfg["ai"]["backend"] = name
+        cfg["image_provider"] = "ai"
+    elif name == LOCAL:
+        cfg["image_provider"] = LOCAL_IMAGE_PROVIDER
+    return cfg
+
+
 def resolve_api_key(ai_config: Mapping[str, Any] | None, backend: str | None = None) -> str:
     """The stored key for ``backend``; placeholders count as missing."""
     ai_config = ai_config or {}
@@ -393,6 +417,7 @@ def ai_status(config: Mapping[str, Any]) -> dict[str, Any]:
         "quote_provider": quote_provider,
         "image_source": image_source(config),
         "quote_source": quote_source(config),
+        "text_source": text_source(config),
         "backend": backend,
         "backend_label": info["label"],
         "auth": info["auth"],
@@ -833,9 +858,8 @@ def _provider_models_line(provider: Mapping[str, Any]) -> str:
 def print_status(status: Mapping[str, Any]) -> None:
     label = status["backend_label"]
     print(f"  Images           : {status['image_source']}")
+    print(f"  Text model       : {status['text_source']}")
     print(f"  Quotes           : {status['quote_source']}")
-    if status["quote_provider"] != "ai" and status.get("text_model"):
-        print(f"  Text model       : {label} · {status['text_model']} (for AI quotes, which are off)")
     if status["image_generation"] == "ai":
         if status["auth"] == "none":
             print("  Credentials      : none needed")
@@ -859,6 +883,51 @@ def print_status(status: Mapping[str, Any]) -> None:
     for note in status["notes"]:
         print(f"  ℹ️  {note}")
     print(f"  Config           : {status['config_path']}")
+
+
+def print_provider_overview(config: Mapping[str, Any], registry: Mapping[str, Mapping[str, Any]]) -> None:
+    """``genwal providers list``: every image, quote and palette provider, AI ones included."""
+    status = ai_status(config)
+
+    def by_origin(category: str, origin: str) -> list[str]:
+        return sorted(n for n, meta in registry.get(category, {}).items() if meta.get("origin") == origin)
+
+    def row(selected: bool, name: str, text: str = "") -> None:
+        print(f"   {'*' if selected else ' '} {name:<18} {text}".rstrip())
+
+    image_provider = status["image_provider"]
+    print("Providers (* = in use)")
+    print("\n  Image")
+    print("    AI image services")
+    for provider in status["providers"]:
+        if provider["name"] == LOCAL:
+            continue
+        row(provider["selected"], provider["name"], f"{provider['label']:<30} {_key_state(provider)}")
+        models = _provider_models_line(provider)
+        if models:
+            print(f"         {models}")
+    print("    Local procedural backgrounds (no network)")
+    for name in by_origin("image", "builtin"):
+        row(name == image_provider, name)
+    for name in by_origin("image", "user"):
+        row(name == image_provider, name, "your provider")
+
+    quote_provider = status["quote_provider"]
+    print("\n  Quote")
+    for name in by_origin("quote", "builtin") + by_origin("quote", "user") + by_origin("quote", "ai"):
+        source = quote_source({**config, "quote_provider": name}).removesuffix(f" ({name})")
+        row(name == quote_provider, name, source if source != name else "")
+
+    palette_provider = str(config.get("palette_provider", "system_theme"))
+    print("\n  Palette")
+    for name in by_origin("palette", "builtin") + by_origin("palette", "user"):
+        row(name == palette_provider, name)
+
+    print(
+        "\n  Change: genwal ai provider NAME (an AI service or local) · "
+        "genwal config set image_provider PATTERN · genwal ai model [--text] · "
+        "genwal config set quote_provider csv|ai"
+    )
 
 
 _MODEL_LIST_NOTES = {

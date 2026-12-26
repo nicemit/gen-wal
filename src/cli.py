@@ -94,7 +94,11 @@ def main():
 
     # genwal preview
     preview_parser = subparsers.add_parser("preview", help="Generate to tmp, do not apply to OS")
-    preview_parser.add_argument("--provider", help="Temporarily override the image provider")
+    preview_parser.add_argument(
+        "--provider",
+        help="Temporarily use another image provider: an AI service (openrouter, pollinations, ...), "
+        "local, or a pattern (mesh, waves, ...)",
+    )
     preview_parser.add_argument(
         "--preset",
         choices=SUPPORTED_PRESETS,
@@ -567,20 +571,9 @@ WantedBy=timers.target
     elif args.command in ("providers", "provider"):
         if args.subcommand == "list":
             auto_register()
-            providers = list_registered_providers()
-            print("Registered Providers:")
-            for category, registry in providers.items():
-                print(f"  {category.capitalize()}:")
-                from collections import defaultdict
-                grouped = defaultdict(list)
-                for name, meta in registry.items():
-                    grouped[meta["origin"]].append(name)
-                
-                for origin in ["builtin", "user", "ai"]:
-                    if origin in grouped:
-                        print(f"    [{origin.capitalize()}]")
-                        for item in sorted(grouped[origin]):
-                            print(f"      - {item}")
+            from src.ai_setup import print_provider_overview
+
+            print_provider_overview(load_config(), list_registered_providers())
         elif args.subcommand == "create":
             from src.config import PROVIDERS_DIR
             out_file = os.path.join(PROVIDERS_DIR, f"{args.type}s", f"{args.name}.py")

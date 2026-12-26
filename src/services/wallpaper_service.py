@@ -201,6 +201,9 @@ class WallpaperService:
         if overrides:
             for key, value in overrides.items():
                 cfg[key] = value
+        from src.ai_setup import apply_image_choice, image_source, quote_source, text_source
+
+        apply_image_choice(cfg)
 
         composition_prefs = CompositionPreferences.from_config(cfg)
         resolution = (
@@ -212,14 +215,16 @@ class WallpaperService:
 
         emit(f"  ➜ Theme    : {composition_prefs.theme}")
         emit(f"  ➜ Seed     : {cfg.get('seed', 'auto')}")
-        from src.ai_setup import image_source, quote_source
-
-        emit(f"  ➜ Image    : {image_source(cfg)}")
-        emit(f"  ➜ Palette  : {cfg.get('palette_provider', 'system_theme')}")
-        emit(f"  ➜ Quotes   : {quote_source(cfg)}")
         emit(f"  ➜ Layout   : {composition_prefs.layout}")
         emit(f"  ➜ Color    : {cfg.get('color_mode', 'balanced')}")
         emit(f"  ➜ Canvas   : {width}×{height}")
+        content_sources = [source.provider for source in composition_prefs.enabled_sources]
+        emit("  ➜ Providers")
+        emit(f"      Image   : {image_source(cfg)}")
+        emit(f"      Text    : {text_source(cfg)}")
+        emit(f"      Quotes  : {quote_source(cfg)}")
+        emit(f"      Content : {', '.join(content_sources) or 'none (a quote is shown)'}")
+        emit(f"      Palette : {cfg.get('palette_provider', 'system_theme')}")
 
         content_document = None
         content_providers: list[str] = []

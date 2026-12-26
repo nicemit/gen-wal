@@ -80,8 +80,8 @@ genwal ai disable [--forget-key]              # local backgrounds and bundled qu
 
 ```text
   Images           : OpenRouter · bytedance-seed/seedream-5-0-flash
+  Text model       : OpenRouter · google/gemma-4-31b-it:free (not used; AI quotes are off)
   Quotes           : bundled quote list (csv)
-  Text model       : OpenRouter · google/gemma-4-31b-it:free (for AI quotes, which are off)
   Credentials      : OpenRouter API key set (required)
   ...
   Providers:
@@ -93,8 +93,22 @@ genwal ai disable [--forget-key]              # local backgrounds and bundled qu
        image dall-e-3 · text gpt-4o-mini
 ```
 
-`genwal preview`, `genwal run` and `genwal doctor` print the same image and
-quote sources, and the catalog stores the label, for example
+`genwal providers list` shows the AI services alongside the local patterns,
+quote and palette providers, with `*` on the ones in use. Each generation
+starts with the same picture:
+
+```text
+  ➜ Providers
+      Image   : OpenRouter · bytedance-seed/seedream-5-0-flash
+      Text    : OpenRouter · google/gemma-4-31b-it:free (not used; AI quotes are off)
+      Quotes  : bundled quote list (csv)
+      Content : local_json
+      Palette : system_theme
+```
+
+`genwal preview --provider pollinations` tries another AI service for one run
+without changing the config. `genwal doctor` prints the image and quote
+sources too, and the catalog stores the label, for example
 `background.label: "OpenRouter · bytedance-seed/seedream-5-0-flash"`.
 
 ## Choosing the image model

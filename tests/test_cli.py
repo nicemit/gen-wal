@@ -64,9 +64,11 @@ class TestCliCharacterization(unittest.TestCase):
 
     def test_providers_list_shows_builtin_providers(self):
         result = self._run("providers", "list")
-        for expected in ("mesh", "gradient", "ai", "csv", "system_theme"):
+        for expected in ("mesh", "gradient", "openrouter", "pollinations", "csv", "system_theme"):
             self.assertIn(expected, result.stdout)
-        self.assertIn("Registered Providers:", result.stdout)
+        self.assertIn("Providers (* = in use)", result.stdout)
+        self.assertRegex(result.stdout, r"\*\s+mesh\b")
+        self.assertRegex(result.stdout, r"\*\s+csv\b")
 
     def test_doctor_exits_cleanly(self):
         result = self._run("doctor")

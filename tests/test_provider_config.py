@@ -613,6 +613,58 @@ class TestModelVisibility(unittest.TestCase):
         self.assertEqual(ai_setup.provider_models(ai, "openai_compatible")["text"], "my-writer")
         self.assertEqual(ai_setup.provider_models(ai, "pollinations")["text"], "")
 
+    def test_providers_list_puts_ai_services_with_the_other_providers(self):
+        from src.providers import auto_register, list_registered_providers
+
+        auto_register()
+        cfg = fresh_config()
+        cfg["image_provider"] = "ai"
+        cfg["ai"]["providers"]["openrouter"]["api_key"] = OR_KEY
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ai_setup.print_provider_overview(cfg, list_registered_providers())
+        text = out.getvalue()
+        self.assertRegex(text, r"\*\s+openrouter\s+OpenRouter\s+key set")
+        self.assertIn(f"image {openrouter.DEFAULT_IMAGE_MODEL} · text {openrouter.DEFAULT_TEXT_MODEL}", text)
+        self.assertRegex(text, r"\n\s{5}mesh\n")
+        self.assertRegex(text, rf"\n\s{{5}}ai\s+OpenRouter · {re.escape(openrouter.DEFAULT_TEXT_MODEL)}")
+        self.assertNotIn(OR_KEY, text)
+
+        cfg["image_provider"] = "waves"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ai_setup.print_provider_overview(cfg, list_registered_providers())
+        self.assertRegex(out.getvalue(), r"\*\s+waves\n")
+        self.assertNotRegex(out.getvalue(), r"\*\s+openrouter")
+
+    def test_generation_lists_every_provider_and_accepts_an_ai_service_name(self):
+        with isolated_xdg() as (_, values):
+            cfg = fresh_config()
+            cfg["image_provider"] = "ai"
+            cfg["ai"]["providers"]["openrouter"]["api_key"] = OR_KEY
+            write_config(values, cfg)
+            service = WallpaperService(backend=FakeBackend())
+            out = io.StringIO()
+            with mock.patch.object(pollinations, "generate_image", Recorder()), contextlib.redirect_stdout(out):
+                result = service.generate(preview=True, overrides={"image_provider": "pollinations"})
+            text = out.getvalue()
+            self.assertIn("Image   : Pollinations · flux", text)
+            self.assertIn("Text    : none (Pollinations has no text model)", text)
+            self.assertIn("Quotes  : bundled quote list (csv)", text)
+            self.assertIn("Palette : system_theme", text)
+            self.assertIn("Generating Image (Pollinations · flux)", text)
+            background = service.get_wallpaper(result.wallpaper_id)["background"]
+            self.assertEqual(background["generation"]["backend"], "pollinations")
+            self.assertEqual(read(values)["ai"]["backend"], "openrouter")
+
+    def test_naming_an_ai_service_for_one_run_never_hands_it_another_providers_key(self):
+        legacy = {"image_provider": "pollinations", "ai": {"backend": "openrouter", "api_key": OR_KEY}}
+        cfg = ai_setup.apply_image_choice(legacy)
+        self.assertEqual((cfg["image_provider"], cfg["ai"]["backend"]), ("ai", "pollinations"))
+        self.assertEqual(resolve_api_key(cfg["ai"], "pollinations"), "")
+        self.assertEqual(resolve_api_key(cfg["ai"], "openrouter"), OR_KEY)
+        self.assertEqual(ai_setup.apply_image_choice({"image_provider": "local"})["image_provider"], "mesh")
+
     def test_openai_writes_quotes_with_its_text_model_not_the_image_model(self):
         from src.providers.images.ai import openai
 

@@ -17,6 +17,7 @@ AUTH = "required"
 KEY_URL = "https://openrouter.ai/keys"
 SUMMARY = "needs an API key; uses the configured image model (up to 2K, nearest supported aspect ratio)"
 IMAGE_MODEL_KEY = "image_model"
+TEXT_MODEL_KEY = "model"
 DEFAULT_SETTINGS = {"image_model": DEFAULT_IMAGE_MODEL, "model": DEFAULT_TEXT_MODEL}
 
 
@@ -51,6 +52,25 @@ def list_image_models() -> list[dict]:
             "aliases": [],
             "ultrawide": "21:9" in ratios,
             "max_resolution": tiers[-1] if tiers else "",
+            "key_required": True,
+        })
+    return models
+
+
+def list_text_models() -> list[dict]:
+    """Chat models from OpenRouter's public catalog (used for legacy AI quotes)."""
+    response = requests.get(f"{BASE_URL}/models", headers={"User-Agent": "gen-wal"}, timeout=15)
+    response.raise_for_status()
+    models = []
+    for model in response.json().get("data", []):
+        outputs = (model.get("architecture") or {}).get("output_modalities") or ["text"]
+        if "text" not in outputs:
+            continue
+        models.append({
+            "id": model["id"],
+            "name": model.get("name", ""),
+            "aliases": [],
+            "free": model["id"].endswith(":free"),
             "key_required": True,
         })
     return models

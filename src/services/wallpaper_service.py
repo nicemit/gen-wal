@@ -212,9 +212,11 @@ class WallpaperService:
 
         emit(f"  ➜ Theme    : {composition_prefs.theme}")
         emit(f"  ➜ Seed     : {cfg.get('seed', 'auto')}")
-        emit(f"  ➜ Image    : {cfg.get('image_provider', 'gradient')}")
+        from src.ai_setup import image_source, quote_source
+
+        emit(f"  ➜ Image    : {image_source(cfg)}")
         emit(f"  ➜ Palette  : {cfg.get('palette_provider', 'system_theme')}")
-        emit(f"  ➜ Quotes   : {cfg.get('quote_provider', 'csv')}")
+        emit(f"  ➜ Quotes   : {quote_source(cfg)}")
         emit(f"  ➜ Layout   : {composition_prefs.layout}")
         emit(f"  ➜ Color    : {cfg.get('color_mode', 'balanced')}")
         emit(f"  ➜ Canvas   : {width}×{height}")

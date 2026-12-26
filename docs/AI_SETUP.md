@@ -46,16 +46,18 @@ your provider and keys.
 ## Managing providers and keys later
 
 ```bash
-genwal ai status                              # provider, key state, problems, fallback
+genwal ai status                              # provider, models, key state, problems, fallback
 genwal ai configure                           # the installer's provider + key questions
 genwal ai provider openrouter                 # switch provider (all stored keys are kept)
 genwal ai provider pollinations
 genwal ai provider local                      # local procedural backgrounds
-genwal ai model                               # the selected provider's image model
+genwal ai model                               # the selected provider's image and text models
 genwal ai model --list                        # current image models from the provider's catalog
 genwal ai model google/gemini-3.1-flash-image # use another model (checked against the catalog)
 genwal ai model flux --provider pollinations  # set another provider's model
 genwal ai model --reset                       # back to the default model
+genwal ai model --text --list                 # text models for AI quotes (OpenRouter)
+genwal ai model google/gemma-4-31b-it:free --text
 genwal ai key set --provider openrouter       # add or replace a key (prompted, not echoed)
 genwal ai key set --provider pollinations
 genwal ai key remove --provider openrouter    # delete a key; the provider stays selected
@@ -73,6 +75,27 @@ genwal ai disable [--forget-key]              # local backgrounds and bundled qu
   key, `genwal ai status` says so and tells you the command to fix it.
 - Switching to a provider that has no key is allowed. `ai provider` warns and
   shows the command to add the key.
+
+`genwal ai status` names the provider and the model behind each job:
+
+```text
+  Images           : OpenRouter · bytedance-seed/seedream-5-0-flash
+  Quotes           : bundled quote list (csv)
+  Text model       : OpenRouter · google/gemma-4-31b-it:free (for AI quotes, which are off)
+  Credentials      : OpenRouter API key set (required)
+  ...
+  Providers:
+   * openrouter         OpenRouter                     key set (required)
+       image bytedance-seed/seedream-5-0-flash · text google/gemma-4-31b-it:free
+     pollinations       Pollinations                   no key (optional)
+       image flux
+     openai             OpenAI                         no key (required)
+       image dall-e-3 · text gpt-4o-mini
+```
+
+`genwal preview`, `genwal run` and `genwal doctor` print the same image and
+quote sources, and the catalog stores the label, for example
+`background.label: "OpenRouter · bytedance-seed/seedream-5-0-flash"`.
 
 ## Choosing the image model
 
@@ -93,6 +116,16 @@ OpenAI-compatible servers and Ollama have no catalog, so their model is saved
 as given. The choice is stored in `ai.providers.<name>.image_model` (or
 `model` for OpenAI, OpenAI-compatible servers and Ollama), and it applies to
 the CLI, the daily run and MCP.
+
+## Choosing the text model
+
+AI quotes (`quote_provider: "ai"`) use a separate text model. Add `--text` to
+any `genwal ai model` command to show, list, set or reset it. OpenRouter lists
+its text models and marks the free ones. The model is stored in
+`ai.providers.openrouter.model`, or `text_model` for OpenAI (default
+`gpt-4o-mini`) and OpenAI-compatible servers. A server without a `text_model`
+uses its one `model` for both. Pollinations and Ollama only make images here,
+so they have no text model.
 
 ## When the selected provider is not configured
 

@@ -7,6 +7,8 @@ LABEL = "OpenAI-compatible server"
 AUTH = "optional"
 SUMMARY = "any local or hosted server with an OpenAI-style images API (set base_url)"
 IMAGE_MODEL_KEY = "model"
+# Without its own text model a server's single model is used for both.
+TEXT_MODEL_KEY = "text_model"
 DEFAULT_SETTINGS = {"base_url": "http://localhost:1234/v1"}
 
 def generate_image(prompt: str, seed: int, config: dict, width: int, height: int):
@@ -54,7 +56,7 @@ def generate_image(prompt: str, seed: int, config: dict, width: int, height: int
 
 def generate_text(prompt: str, seed: int, config: dict):
     base_url = config.get("base_url", "http://localhost:1234/v1")
-    model = config.get("model", "local-model")
+    model = config.get("text_model") or config.get("model", "local-model")
     api_key = config.get("api_key", "sk-dummy")
     
     headers = {

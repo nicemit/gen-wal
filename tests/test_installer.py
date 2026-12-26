@@ -287,7 +287,7 @@ class TestInstallerOptionalParts(unittest.TestCase):
         self.assertEqual(config["ai"]["backend"], "openrouter")
         self.assertEqual(config["quote_provider"], "csv")
         self.assertEqual(secret_values(config["ai"]), [])
-        self.assertIn("Images      : OpenRouter (API key not set", text)
+        self.assertIn("Images      : OpenRouter · bytedance-seed/seedream-5-0-flash (API key not set", text)
         self.assertIn("genwal ai key set --provider openrouter", text)
         config_dir = self.box.home / ".config/genwal"
         self.assertEqual(config_dir.stat().st_mode & 0o777, 0o700)
@@ -326,7 +326,7 @@ class TestInstallerOptionalParts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, output(result))
         self.assertEqual(self.box.config["ai"]["backend"], "pollinations")
         self.assertEqual(self.box.config["image_provider"], "ai")
-        self.assertIn("Images      : Pollinations (no key: free tier", output(result))
+        self.assertIn("Images      : Pollinations · flux (no key: free tier", output(result))
         result = self.box.run("--yes", "--provider", "local")
         self.assertEqual(result.returncode, 0, output(result))
         self.assertEqual(self.box.config["image_provider"], "mesh")

@@ -665,6 +665,12 @@ def merge_composition_preferences(
     return apply_composition_overrides(base, updates)
 
 
+def _quote_label(cfg: Mapping[str, Any], quote_name: str) -> str:
+    from src.ai_setup import quote_source
+
+    return quote_source({**cfg, "quote_provider": quote_name})
+
+
 def render_wallpaper_asset(
     cfg: Mapping[str, Any],
     preferences: CompositionPreferences,
@@ -749,7 +755,7 @@ def render_wallpaper_asset(
     if document is None:
         if not fallback_quote:
             raise ContentError("No content document was supplied")
-        log("📝 Fetching Quote...")
+        log(f"📝 Fetching Quote ({_quote_label(cfg, quote_name)})...")
         quote_prov = get_provider("quote", quote_name, cfg)
         quote = str(quote_prov.generate(base_seed, env, cfg))
         quote_text = quote.strip() or "—"
@@ -764,7 +770,7 @@ def render_wallpaper_asset(
     else:
         quote = "\n".join(item.text for item in document.items)
         if not document.items and fallback_quote:
-            log("📝 Fetching Quote...")
+            log(f"📝 Fetching Quote ({_quote_label(cfg, quote_name)})...")
             quote_prov = get_provider("quote", quote_name, cfg)
             quote = str(quote_prov.generate(base_seed, env, cfg))
             quote_text = quote.strip() or "—"
@@ -822,7 +828,12 @@ def render_wallpaper_asset(
             else:
                 resolution = configured_resolution(cfg) or (1920, 1080)
         width, height = resolution
-        log(f"🖼️  Generating Image ({image_name})...")
+        if image_name == "ai":
+            from src.ai_setup import ai_source
+
+            log(f"🖼️  Generating Image ({ai_source(cfg, bg_spec.get('backend'), bg_spec.get('model'))})...")
+        else:
+            log(f"🖼️  Generating Image ({image_name})...")
         image_prov = get_provider("image", image_name, cfg)
         generation: dict[str, Any] | None = None
         if hasattr(image_prov, "generate_detailed"):
@@ -867,6 +878,12 @@ def render_wallpaper_asset(
             bg_description["requested_provider"] = image_name
         if generation:
             bg_description["generation"] = generation
+            if not generation.get("fallback") and generation.get("backend"):
+                from src.ai_setup import describe, provider_info
+
+                bg_description["label"] = describe(
+                    provider_info(str(generation["backend"]))["label"], str(generation.get("model") or "")
+                )
         effective_resolution = resolution
 
     if (

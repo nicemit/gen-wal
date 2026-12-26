@@ -68,6 +68,7 @@ def provider_info(name: str) -> dict[str, Any]:
             "text": False,
             "images": True,
             "image_model_key": "",
+            "text_model_key": "",
             "defaults": {},
             "known": True,
         }
@@ -86,6 +87,7 @@ def provider_info(name: str) -> dict[str, Any]:
         "text": hasattr(module, "generate_text"),
         "images": hasattr(module, "generate_image"),
         "image_model_key": getattr(module, "IMAGE_MODEL_KEY", "model"),
+        "text_model_key": getattr(module, "TEXT_MODEL_KEY", "model") if hasattr(module, "generate_text") else "",
         "defaults": dict(getattr(module, "DEFAULT_SETTINGS", {})),
         "known": module is not None,
     }
@@ -131,6 +133,51 @@ def provider_config(ai_config: Mapping[str, Any] | None, backend: str | None = N
     effective["backend"] = backend
     effective[_RESOLVED] = True
     return effective
+
+
+def provider_models(ai_config: Mapping[str, Any] | None, provider: str) -> dict[str, str]:
+    """The image and text models a provider will use ("" when it has none)."""
+    info = provider_info(provider)
+    settings = provider_config(ai_config, provider)
+
+    def setting(field: str) -> str:
+        return str(settings.get(field) or info["defaults"].get(field) or "") if field else ""
+
+    image = setting(info["image_model_key"])
+    text = (setting(info["text_model_key"]) or image) if info["text"] else ""
+    return {"image": image, "text": text}
+
+
+def describe(label: str, model: str) -> str:
+    return f"{label} · {model}" if model else label
+
+
+def ai_source(config: Mapping[str, Any], backend: str | None = None, model: str | None = None) -> str:
+    """'OpenRouter · bytedance-seed/seedream-5-0-flash' for an AI image request."""
+    ai = _ai_block(config)
+    backend = backend or active_backend(ai)
+    return describe(provider_info(backend)["label"], model or provider_models(ai, backend)["image"])
+
+
+def image_source(config: Mapping[str, Any]) -> str:
+    name = str(config.get("image_provider", LOCAL_IMAGE_PROVIDER))
+    if name == "ai":
+        return ai_source(config)
+    return f"local procedural backgrounds ({name})"
+
+
+def quote_source(config: Mapping[str, Any]) -> str:
+    name = str(config.get("quote_provider", LOCAL_QUOTE_PROVIDER))
+    if name == "csv":
+        return "bundled quote list (csv)"
+    if name != "ai":
+        return name
+    ai = _ai_block(config)
+    backend = active_backend(ai)
+    info = provider_info(backend)
+    if not info["text"]:
+        return f"bundled quote list ({info['label']} cannot write quotes)"
+    return describe(info["label"], provider_models(ai, backend)["text"])
 
 
 def resolve_api_key(ai_config: Mapping[str, Any] | None, backend: str | None = None) -> str:
@@ -277,6 +324,7 @@ def ai_status(config: Mapping[str, Any]) -> dict[str, Any]:
     providers = []
     for name in IMAGE_BACKENDS:
         pinfo = provider_info(name)
+        models = provider_models(ai, name)
         providers.append(
             {
                 "name": name,
@@ -285,6 +333,8 @@ def ai_status(config: Mapping[str, Any]) -> dict[str, Any]:
                 "key_configured": bool(resolve_api_key(ai, name)),
                 "selected": images_ai and name == backend,
                 "summary": pinfo["summary"],
+                "image_model": models["image"],
+                "text_model": models["text"],
             }
         )
     providers.append(
@@ -295,6 +345,8 @@ def ai_status(config: Mapping[str, Any]) -> dict[str, Any]:
             "key_configured": False,
             "selected": not images_ai,
             "summary": provider_info(LOCAL)["summary"],
+            "image_model": "",
+            "text_model": "",
         }
     )
 
@@ -332,19 +384,23 @@ def ai_status(config: Mapping[str, Any]) -> dict[str, Any]:
             "active": False,
             "policy": "Local procedural backgrounds are selected; nothing is sent to an image service.",
         }
-    model_key = info["image_model_key"]
+    models = provider_models(ai, backend)
     return {
         "enabled": images_ai or quote_provider == "ai",
         "image_generation": "ai" if images_ai else "local",
         "active_provider": backend if images_ai else LOCAL,
         "image_provider": image_provider,
         "quote_provider": quote_provider,
+        "image_source": image_source(config),
+        "quote_source": quote_source(config),
         "backend": backend,
+        "backend_label": info["label"],
         "auth": info["auth"],
         "api_key_set": key_set,
         "key_configured": key_set or info["auth"] != "required",
         "model": effective.get("model"),
-        "image_model": (effective.get(model_key) or info["defaults"].get(model_key)) if model_key else None,
+        "image_model": models["image"] or None,
+        "text_model": models["text"] or None,
         "providers": providers,
         "problems": problems,
         "notes": notes,
@@ -416,20 +472,27 @@ def remove_key(provider: str) -> tuple[dict[str, Any], bool]:
     return status, bool(removed)
 
 
-def list_models(provider: str) -> list[dict[str, Any]] | None:
-    """The provider's current image-model catalog, or None if its adapter has none."""
+def list_models(provider: str, kind: str = "image") -> list[dict[str, Any]] | None:
+    """The provider's current image- or text-model catalog, or None if it has none."""
     _check_provider(provider, allow_local=False)
     try:
         module = importlib.import_module(f"src.providers.images.ai.{provider}")
     except ImportError:
         return None
-    lister = getattr(module, "list_image_models", None)
+    lister = getattr(module, f"list_{kind}_models", None)
     return lister() if lister else None
 
 
-def current_model(config: Mapping[str, Any], provider: str) -> str:
-    key = provider_info(provider)["image_model_key"]
-    return str(provider_config(_ai_block(config), provider).get(key) or "")
+def _model_field(provider: str, kind: str) -> str:
+    info = provider_info(provider)
+    field = info[f"{kind}_model_key"]
+    if not field:
+        raise ValueError(f"{info['label']} does not use a {kind} model")
+    return field
+
+
+def current_model(config: Mapping[str, Any], provider: str, kind: str = "image") -> str:
+    return provider_models(_ai_block(config), provider)[kind]
 
 
 def find_model(models: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
@@ -448,29 +511,32 @@ def validate_model_name(name: Any) -> str:
     return text
 
 
-def set_model(provider: str, name: str | None, *, check: bool = True) -> tuple[dict[str, Any], str]:
-    """Set a provider's image model, or with ``name=None`` go back to its default.
+def set_model(
+    provider: str, name: str | None, *, check: bool = True, kind: str = "image"
+) -> tuple[dict[str, Any], str]:
+    """Set a provider's image or text model, or with ``name=None`` go back to its default.
 
     The name is checked against the provider's catalog when it has one; if the
     catalog cannot be fetched the model is saved and the returned note says so.
     """
     _check_provider(provider, allow_local=False)
     info = provider_info(provider)
-    field = info["image_model_key"]
+    field = _model_field(provider, kind)
     value = info["defaults"].get(field) if name is None else validate_model_name(name)
     note = ""
     if name is not None and check:
         try:
-            models = list_models(provider)
+            models = list_models(provider, kind)
         except Exception as exc:  # the catalog is a convenience; never block offline use
             models = None
             note = f"Could not check {info['label']}'s model list ({exc}); saved without checking."
         if models is not None and find_model(models, value) is None:
             close = difflib.get_close_matches(value, [model["id"] for model in models], n=3)
             hint = f" Did you mean: {', '.join(close)}?" if close else ""
+            text_flag = " --text" if kind == "text" else ""
             raise ValueError(
-                f"{value!r} is not in {info['label']}'s current image model list.{hint} "
-                f"See 'genwal ai model --list --provider {provider}', or save it anyway with --force"
+                f"{value!r} is not in {info['label']}'s current {kind} model list.{hint} "
+                f"See 'genwal ai model --list{text_flag} --provider {provider}', or save it anyway with --force"
             )
 
     def change(cfg: dict[str, Any]) -> None:
@@ -625,7 +691,7 @@ def configure_interactive(
     _check_provider(provider)
     status = set_provider(provider)
     info = provider_info(provider)
-    print(f"✅ Image provider: {info['label']}")
+    print(f"✅ Image provider: {status['image_source']}")
     if provider == LOCAL or not ask_key or info["auth"] == "none":
         return status
 
@@ -700,10 +766,13 @@ def add_ai_parser(subparsers) -> None:
                 "--stdin", action="store_true", help="Read the key from standard input (for scripts)"
             )
 
-    model_p = sub.add_parser("model", help="Show, set or list a provider's image model")
+    model_p = sub.add_parser("model", help="Show, set or list a provider's image (or text) model")
     model_p.add_argument("name", nargs="?", help="Model to use, e.g. google/gemini-3.1-flash-image")
     model_p.add_argument(
         "--provider", choices=IMAGE_BACKENDS, help="Provider (default: the selected AI provider)"
+    )
+    model_p.add_argument(
+        "--text", action="store_true", help="The text model used for AI quotes instead of the image model"
     )
     model_action = model_p.add_mutually_exclusive_group()
     model_action.add_argument("--list", action="store_true", help="List the provider's current image models")
@@ -741,39 +810,50 @@ def _key_state(provider: Mapping[str, Any]) -> str:
 
 def short_summary(status: Mapping[str, Any]) -> str:
     if status["image_generation"] != "ai":
-        return f"local procedural backgrounds ({status['image_provider']})"
-    label = provider_info(status["backend"])["label"]
+        return status["image_source"]
+    source = status["image_source"]
     if status["api_key_set"]:
-        return f"{label} (API key set)"
+        return f"{source} (API key set)"
     if status["auth"] == "required":
-        return f"{label} (API key not set; add it with: genwal ai key set --provider {status['backend']})"
+        return f"{source} (API key not set; add it with: genwal ai key set --provider {status['backend']})"
     if status["backend"] == "pollinations":
-        return f"{label} (no key: free tier, 1024 px with watermark)"
-    return label
+        return f"{source} (no key: free tier, 1024 px with watermark)"
+    return source
+
+
+def _provider_models_line(provider: Mapping[str, Any]) -> str:
+    parts = []
+    if provider.get("image_model"):
+        parts.append(f"image {provider['image_model']}")
+    if provider.get("text_model"):
+        parts.append(f"text {provider['text_model']}")
+    return " · ".join(parts)
 
 
 def print_status(status: Mapping[str, Any]) -> None:
-    label = provider_info(status["backend"])["label"]
+    label = status["backend_label"]
+    print(f"  Images           : {status['image_source']}")
+    print(f"  Quotes           : {status['quote_source']}")
+    if status["quote_provider"] != "ai" and status.get("text_model"):
+        print(f"  Text model       : {label} · {status['text_model']} (for AI quotes, which are off)")
     if status["image_generation"] == "ai":
-        print(f"  Image generation : AI, {label}")
         if status["auth"] == "none":
             print("  Credentials      : none needed")
         else:
             state = "set" if status["api_key_set"] else "not set"
             print(f"  Credentials      : {label} API key {state} ({status['auth']})")
-        if status.get("image_model"):
-            print(f"  Image model      : {status['image_model']}")
         fallback = status["fallback"]
         state = "ACTIVE" if fallback["active"] else "available"
         print(f"  Local fallback   : {state}. {fallback['policy']}")
     else:
-        print(f"  Image generation : local procedural backgrounds ({status['image_provider']})")
         print(f"  AI provider      : {label} (not in use; switch with: genwal ai provider {status['backend']})")
-    print(f"  Quotes           : {status['quote_provider']}")
     print("  Providers:")
     for provider in status["providers"]:
         marker = "*" if provider["selected"] else " "
         print(f"   {marker} {provider['name']:<18} {provider['label']:<30} {_key_state(provider)}")
+        models = _provider_models_line(provider)
+        if models:
+            print(f"       {models}")
     for problem in status["problems"]:
         print(f"  ⚠️  {problem}")
     for note in status["notes"]:
@@ -790,9 +870,9 @@ _MODEL_LIST_NOTES = {
 }
 
 
-def print_models(provider: str, models: list[dict[str, Any]], current: str) -> None:
+def print_models(provider: str, models: list[dict[str, Any]], current: str, kind: str = "image") -> None:
     label = provider_info(provider)["label"]
-    print(f"{label} image models ({len(models)}). Current: {current or 'provider default'}")
+    print(f"{label} {kind} models ({len(models)}). Current: {current or 'provider default'}")
     width = min(48, max((len(model["id"]) for model in models), default=0))
     for model in models:
         selected = current in [model["id"], *model.get("aliases", [])]
@@ -805,15 +885,18 @@ def print_models(provider: str, models: list[dict[str, Any]], current: str) -> N
             tags.append(f"up to {model['max_resolution']}")
         if provider == "pollinations" and model.get("key_required"):
             tags.append("paid")
+        if model.get("free"):
+            tags.append("free")
         name = model.get("name", "")
         if model.get("aliases"):
             name = f"{name} (also: {', '.join(model['aliases'][:3])})"
         print(f" {'*' if selected else ' '} {model['id']:<{width}}  {'  '.join(tags):<16} {name}")
     if current and find_model(models, current) is None:
         print(f"⚠️  The current model {current!r} is not in this list.")
-    if provider in _MODEL_LIST_NOTES:
+    if kind == "image" and provider in _MODEL_LIST_NOTES:
         print(_MODEL_LIST_NOTES[provider])
-    print(f"Set one with: genwal ai model NAME --provider {provider}")
+    text_flag = " --text" if kind == "text" else ""
+    print(f"Set one with: genwal ai model NAME{text_flag} --provider {provider}")
 
 
 def _run_model_command(args) -> int:
@@ -823,33 +906,44 @@ def _run_model_command(args) -> int:
     provider = args.provider or active_backend(_ai_block(config))
     _check_provider(provider, allow_local=False)
     info = provider_info(provider)
+    kind = "text" if args.text else "image"
+    text_flag = " --text" if args.text else ""
     if args.name and (args.list or args.reset):
         raise ValueError("Give a model name, --list or --reset, not several")
+    if args.text or args.name or args.list or args.reset:
+        _model_field(provider, kind)
     if args.list:
         try:
-            models = list_models(provider)
+            models = list_models(provider, kind)
         except Exception as exc:
-            raise ValueError(f"Could not fetch {info['label']}'s model list: {exc}") from None
-        current = current_model(config, provider)
+            raise ValueError(f"Could not fetch {info['label']}'s {kind} model list: {exc}") from None
+        current = current_model(config, provider, kind)
         if models is None:
-            print(f"{info['label']} has no model list Gen-Wal can read. Current: {current or 'none set'}")
-            print(f"Set a model with: genwal ai model NAME --provider {provider}")
+            print(f"{info['label']} has no {kind} model list Gen-Wal can read. Current: {current or 'none set'}")
+            print(f"Set a model with: genwal ai model NAME{text_flag} --provider {provider}")
             return 0
         if args.json:
-            print(json.dumps({"provider": provider, "current": current, "models": models}, indent=2))
+            print(json.dumps({"provider": provider, "kind": kind, "current": current, "models": models}, indent=2))
             return 0
-        print_models(provider, models, current)
+        print_models(provider, models, current, kind)
         return 0
     if args.name or args.reset:
-        status, note = set_model(provider, None if args.reset else args.name, check=not args.force)
-        value = current_model(load_config(), provider)
-        print(f"✅ {info['label']} image model: {value or 'adapter default'}")
+        status, note = set_model(provider, None if args.reset else args.name, check=not args.force, kind=kind)
+        value = current_model(load_config(), provider, kind)
+        print(f"✅ {info['label']} {kind} model: {value or 'adapter default'}")
         if note:
             print(f"   {note}")
         if status["active_provider"] != provider:
             print(f"   The selected provider is {short_summary(status)}. Switch with: genwal ai provider {provider}")
         return 0
-    print(f"{info['label']}: {current_model(config, provider) or 'no model set'}")
+    models = provider_models(_ai_block(config), provider)
+    if args.text:
+        print(f"{info['label']} text model: {models['text'] or 'no model set'}")
+        return 0
+    print(info["label"])
+    print(f"  Image model : {models['image'] or 'no model set'}")
+    if info["text"]:
+        print(f"  Text model  : {models['text'] or 'no model set'} (for AI quotes)")
     return 0
 
 
@@ -879,7 +973,7 @@ def run_ai_command(args) -> int:
                 print(short_summary(ai_status(load_config())))
                 return 0
             status = set_provider(args.name)
-            print(f"✅ Image provider: {provider_info(args.name)['label']}")
+            print(f"✅ Image provider: {status['image_source']}")
             _not_ready_warning(status)
             return 0
         if command == "key":
@@ -922,7 +1016,7 @@ def run_ai_command(args) -> int:
                 quotes=not args.images_only,
                 model_lookup=not args.no_model_lookup,
             )
-            print(f"✅ AI enabled ({provider_info(status['backend'])['label']}).")
+            print(f"✅ AI enabled ({status['backend_label']}).")
         elif command == "disable":
             status = disable_ai(forget_key=args.forget_key)
             print("✅ AI disabled. Using local backgrounds and bundled quotes; stored keys are kept"

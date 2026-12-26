@@ -459,6 +459,9 @@ CATALOGS = {
     "openrouter": [{"id": "acme/wide-4k", "aliases": []}, {"id": "acme/standard", "aliases": []}],
     "pollinations": [{"id": "bfl/flux.1-schnell", "aliases": ["flux"]}],
 }
+TEXT_CATALOGS = {
+    "openrouter": [{"id": "acme/writer:free", "aliases": [], "free": True}, {"id": "acme/poet", "aliases": []}],
+}
 
 
 def ai_cli(*argv):
@@ -475,7 +478,11 @@ def ai_cli(*argv):
 
 class TestModelSelection(unittest.TestCase):
     def catalogs(self):
-        return mock.patch.object(ai_setup, "list_models", side_effect=lambda provider: CATALOGS.get(provider))
+        return mock.patch.object(
+            ai_setup,
+            "list_models",
+            side_effect=lambda provider, kind="image": (CATALOGS if kind == "image" else TEXT_CATALOGS).get(provider),
+        )
 
     def test_catalogs_keep_only_usable_image_models(self):
         with mock.patch.object(openrouter.requests, "get", return_value=FakeResponse(OPENROUTER_CATALOG)):
@@ -548,6 +555,9 @@ class TestModelSelection(unittest.TestCase):
             self.assertEqual(recorder.calls[0]["config"]["image_model"], "acme/standard")
             generation = service.get_wallpaper(result.wallpaper_id)["background"]["generation"]
             self.assertEqual(generation["model"], "acme/standard")
+            self.assertEqual(
+                service.get_wallpaper(result.wallpaper_id)["background"]["label"], "OpenRouter · acme/standard"
+            )
 
     def test_cli_lists_marks_and_sets_models_without_showing_keys(self):
         with isolated_xdg() as (_, values):
@@ -569,9 +579,101 @@ class TestModelSelection(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn("--force", err)
             code, out, _ = ai_cli("model")
-            self.assertEqual(out.strip(), "OpenRouter: acme/standard")
+            self.assertIn("Image model : acme/standard", out)
+            self.assertIn(f"Text model  : {openrouter.DEFAULT_TEXT_MODEL} (for AI quotes)", out)
             code, _, err = ai_cli("model", "acme/standard", "--list")
             self.assertEqual(code, 1)
+
+
+class TestModelVisibility(unittest.TestCase):
+    def test_sources_name_the_provider_and_each_model(self):
+        cfg = fresh_config()
+        cfg["image_provider"] = "ai"
+        self.assertEqual(
+            ai_setup.image_source(cfg), f"OpenRouter · {openrouter.DEFAULT_IMAGE_MODEL}"
+        )
+        self.assertEqual(ai_setup.quote_source(cfg), "bundled quote list (csv)")
+        cfg["quote_provider"] = "ai"
+        self.assertEqual(ai_setup.quote_source(cfg), f"OpenRouter · {openrouter.DEFAULT_TEXT_MODEL}")
+
+        cfg["ai"]["backend"] = "pollinations"
+        self.assertEqual(ai_setup.image_source(cfg), "Pollinations · flux")
+        self.assertEqual(ai_setup.quote_source(cfg), "bundled quote list (Pollinations cannot write quotes)")
+
+        cfg["image_provider"] = "waves"
+        self.assertEqual(ai_setup.image_source(cfg), "local procedural backgrounds (waves)")
+
+        ai = {"backend": "openai", "providers": {}}
+        self.assertEqual(ai_setup.provider_models(ai, "openai"), {"image": "dall-e-3", "text": "gpt-4o-mini"})
+        ai["providers"]["openai_compatible"] = {"model": "my-local"}
+        self.assertEqual(
+            ai_setup.provider_models(ai, "openai_compatible"), {"image": "my-local", "text": "my-local"}
+        )
+        ai["providers"]["openai_compatible"]["text_model"] = "my-writer"
+        self.assertEqual(ai_setup.provider_models(ai, "openai_compatible")["text"], "my-writer")
+        self.assertEqual(ai_setup.provider_models(ai, "pollinations")["text"], "")
+
+    def test_openai_writes_quotes_with_its_text_model_not_the_image_model(self):
+        from src.providers.images.ai import openai
+
+        calls = []
+        with mock.patch.object(openai, "compat_generate_text", lambda p, s, c: calls.append(c["model"]) or "ok"):
+            openai.generate_text("q", 1, {"api_key": "sk-test-openai-0003", "model": "gpt-image-1"})
+            openai.generate_text("q", 1, {"api_key": "sk-test-openai-0003", "text_model": "gpt-4.1"})
+        self.assertEqual(calls, ["gpt-4o-mini", "gpt-4.1"])
+
+    def test_status_lists_image_and_text_models_without_keys(self):
+        with isolated_xdg() as (_, values):
+            cfg = fresh_config()
+            cfg["image_provider"] = "ai"
+            cfg["ai"]["providers"]["openrouter"]["api_key"] = OR_KEY
+            write_config(values, cfg)
+            status = ai_status(read(values))
+            self.assertEqual(status["image_model"], openrouter.DEFAULT_IMAGE_MODEL)
+            self.assertEqual(status["text_model"], openrouter.DEFAULT_TEXT_MODEL)
+            openai_entry = next(p for p in status["providers"] if p["name"] == "openai")
+            self.assertEqual(openai_entry["text_model"], "gpt-4o-mini")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                print_status(status)
+            text = out.getvalue()
+            self.assertIn(f"Images           : OpenRouter · {openrouter.DEFAULT_IMAGE_MODEL}", text)
+            self.assertIn("Quotes           : bundled quote list (csv)", text)
+            self.assertIn(f"image {openrouter.DEFAULT_IMAGE_MODEL} · text {openrouter.DEFAULT_TEXT_MODEL}", text)
+            self.assertNotIn(OR_KEY, text)
+
+    def test_text_model_is_set_listed_and_reset_separately(self):
+        with isolated_xdg() as (_, values):
+            cfg = fresh_config()
+            cfg["ai"]["providers"]["openrouter"]["api_key"] = OR_KEY
+            write_config(values, cfg)
+            with mock.patch.object(
+                ai_setup, "list_models",
+                side_effect=lambda provider, kind="image": (CATALOGS if kind == "image" else TEXT_CATALOGS).get(provider),
+            ):
+                code, out, _ = ai_cli("model", "acme/poet", "--text")
+                self.assertEqual(code, 0, out)
+                self.assertIn("OpenRouter text model: acme/poet", out)
+                code, _, err = ai_cli("model", "acme/wide-4k", "--text")
+                self.assertEqual(code, 1)
+                self.assertIn("--list --text", err)
+            saved = read(values)["ai"]["providers"]["openrouter"]
+            self.assertEqual(saved["model"], "acme/poet")
+            self.assertEqual(saved["image_model"], openrouter.DEFAULT_IMAGE_MODEL)
+            self.assertEqual(saved["api_key"], OR_KEY)
+
+            code, out, _ = ai_cli("model", "--text")
+            self.assertEqual(out.strip(), "OpenRouter text model: acme/poet")
+            ai_cli("model", "--text", "--reset")
+            self.assertEqual(read(values)["ai"]["providers"]["openrouter"]["model"], openrouter.DEFAULT_TEXT_MODEL)
+
+            with mock.patch.object(ai_setup, "list_models", return_value=TEXT_CATALOGS["openrouter"]):
+                code, out, _ = ai_cli("model", "--list", "--text")
+            self.assertRegex(out, r"acme/writer:free\s+free")
+
+            code, _, err = ai_cli("model", "x", "--text", "--provider", "pollinations")
+            self.assertEqual(code, 1)
+            self.assertIn("does not use a text model", err)
 
 
 @unittest.skipUnless(MCP_AVAILABLE, "optional mcp>=2,<3 dependency is not installed")

@@ -830,7 +830,9 @@ register_provider("{args.type}", {class_name}, origin="user")
             print(f"  Theme: {cfg.get('theme', 'minimal')}")
             print(f"  Seed Mode: {cfg.get('seed', 'auto')}")
             from src.ai_setup import ai_status, short_summary
-            print(f"  Image provider: {short_summary(ai_status(cfg))}")
+            status = ai_status(cfg)
+            print(f"  Images: {short_summary(status)}")
+            print(f"  Quotes: {status['quote_source']}")
         except Exception as e:
             print(f"  ❌ Failed to parse config: {e}")
             

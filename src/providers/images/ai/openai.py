@@ -6,7 +6,10 @@ AUTH = "required"
 KEY_URL = "https://platform.openai.com/api-keys"
 SUMMARY = "needs an API key; uses the configured OpenAI image model"
 IMAGE_MODEL_KEY = "model"
-DEFAULT_SETTINGS = {"model": "dall-e-3"}
+TEXT_MODEL_KEY = "text_model"
+DEFAULT_IMAGE_MODEL = "dall-e-3"
+DEFAULT_TEXT_MODEL = "gpt-4o-mini"
+DEFAULT_SETTINGS = {"model": DEFAULT_IMAGE_MODEL, "text_model": DEFAULT_TEXT_MODEL}
 
 
 def _official(config: dict, model: str) -> dict:
@@ -14,7 +17,7 @@ def _official(config: dict, model: str) -> dict:
 
     cfg = config.copy()
     cfg.setdefault("base_url", "https://api.openai.com/v1")
-    cfg.setdefault("model", model)
+    cfg["model"] = model
     cfg["api_key"] = adapter_key(config)
     if not cfg["api_key"]:
         raise ValueError(missing_key_message("openai"))
@@ -22,8 +25,10 @@ def _official(config: dict, model: str) -> dict:
 
 
 def generate_image(prompt: str, seed: int, config: dict, width: int, height: int):
-    return compat_generate_image(prompt, seed, _official(config, "dall-e-3"), width, height)
+    model = config.get("model") or DEFAULT_IMAGE_MODEL
+    return compat_generate_image(prompt, seed, _official(config, model), width, height)
 
 
 def generate_text(prompt: str, seed: int, config: dict):
-    return compat_generate_text(prompt, seed, _official(config, "gpt-4o-mini"))
+    model = config.get("text_model") or DEFAULT_TEXT_MODEL
+    return compat_generate_text(prompt, seed, _official(config, model))

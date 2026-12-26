@@ -139,7 +139,16 @@
             justify-content: space-between;
         }
 
-        .wordmark { font-family: var(--serif); font-size: 1.28rem; letter-spacing: -0.03em; }
+        .wordmark {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-family: var(--serif);
+            font-size: 1.28rem;
+            letter-spacing: -0.03em;
+        }
+
+        .wordmark img { width: 28px; height: 28px; }
 
         .nav-links { display: flex; gap: 24px; color: var(--muted); font-size: 0.94rem; }
         .nav-links a { position: relative; padding: 6px 0; transition: color 0.2s; }
@@ -412,7 +421,7 @@
             background: var(--accent);
         }
 
-        /* 3. MCP and CLI */
+        /* 4. MCP and CLI */
         .agents {
             background:
                 linear-gradient(180deg, rgba(154, 172, 207, 0.045), transparent 30%),
@@ -528,24 +537,16 @@
 
         .tool-groups dd { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
 
-        /* 4. Install and note */
-        .closing {
+        /* 3. Install */
+        .install {
             display: grid;
-            grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-            gap: 48px 72px;
+            grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+            gap: 32px 64px;
             align-items: end;
-            padding: 112px 0 56px;
+            padding: 24px 0 112px;
         }
 
-        .note {
-            font-family: var(--serif);
-            font-size: clamp(1.6rem, 2.7vw, 2.35rem);
-            line-height: 1.25;
-            letter-spacing: -0.025em;
-            color: var(--ink);
-        }
-
-        .note em { font-style: italic; color: var(--accent); }
+        .install p:not(.kicker) { margin-top: 18px; max-width: 30rem; }
 
         .install-command {
             display: flex;
@@ -565,11 +566,12 @@
             font-size: 0.8rem;
         }
 
-        .closing-links { display: flex; gap: 24px; margin-top: 18px; font-size: 0.95rem; }
+        .install-links { display: flex; gap: 24px; margin-top: 18px; font-size: 0.95rem; }
 
+        /* 5. Footer */
         .horizon {
             position: relative;
-            margin-top: 8px;
+            margin-top: 48px;
         }
 
         .horizon { overflow: hidden; }
@@ -593,13 +595,30 @@
 
         .site-footer {
             width: var(--shell);
-            margin: -56px auto 0;
+            margin: -72px auto 0;
             padding-bottom: 36px;
             display: flex;
+            align-items: flex-end;
             justify-content: space-between;
+            gap: 12px 48px;
             color: var(--faint);
-            font-size: 0.86rem;
+            font-size: 0.8rem;
         }
+
+        .footer-note {
+            margin: 0;
+            max-width: 32rem;
+            font-family: var(--serif);
+            font-size: 0.92rem;
+            line-height: 1.5;
+            color: var(--muted);
+        }
+
+        .footer-note span { color: var(--ink); }
+        .footer-note em { font-style: italic; color: var(--accent); }
+
+        .footer-meta { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .footer-meta img { width: 16px; height: 16px; opacity: 0.8; }
 
         @media (prefers-reduced-motion: reduce) {
             html { scroll-behavior: auto; }
@@ -641,8 +660,7 @@
             .group:last-child { border-bottom: 0; }
 
             .agents-grid { grid-template-columns: minmax(0, 1fr); }
-            .closing { grid-template-columns: minmax(0, 1fr); }
-            .note { max-width: 36rem; }
+            .install { grid-template-columns: minmax(0, 1fr); }
         }
 
         /* Mobile */
@@ -686,8 +704,9 @@
             .agents-grid { padding: 72px 0; }
             .tool-groups { grid-template-columns: minmax(0, 1fr); }
 
-            .closing { padding-top: 80px; }
-            .site-footer { flex-direction: column; gap: 4px; margin-top: -40px; }
+            .install { padding-bottom: 72px; }
+            .site-footer { flex-direction: column; align-items: flex-start; gap: 14px; margin-top: -40px; }
+            .footer-meta { white-space: normal; }
         }
     </style>
 </head>
@@ -722,10 +741,11 @@
 
     <header class="site-header">
         <div class="nav">
-            <a class="wordmark" href="#main">Gen-Wal</a>
+            <a class="wordmark" href="#main"><img src="images/logo-mark.png" alt="" width="28" height="28">Gen-Wal</a>
             <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
             <nav class="nav-links" id="nav-links" aria-label="Primary">
                 <a href="#what">What it does</a>
+                <a href="#install">Install</a>
                 <a href="#mcp">MCP</a>
                 <a href="https://github.com/nicemit/gen-wal">GitHub</a>
                 <a href="documentation.html">Documentation</a>
@@ -837,6 +857,25 @@
             </div>
         </section>
 
+        <section id="install" class="install shell" aria-labelledby="install-title">
+            <div>
+                <p class="kicker">Install</p>
+                <h2 id="install-title">One command.</h2>
+                <p>Installs the latest release for your user. It asks whether to add MCP support, which image provider to use and that provider's key. You can change all of them later.</p>
+            </div>
+            <div>
+                <div class="install-command">
+                    <code id="install-command">curl -fsSL https://gen-wal.carboralabs.com/install | bash</code>
+                    <button class="copy-btn" type="button" data-copy="install-command">Copy</button>
+                </div>
+                <div class="install-links">
+                    <a class="text-link" href="https://github.com/nicemit/gen-wal">GitHub</a>
+                    <a class="text-link" href="https://github.com/nicemit/gen-wal/releases">Releases</a>
+                    <a class="text-link" href="documentation.html">Documentation</a>
+                </div>
+            </div>
+        </section>
+
         <section id="mcp" class="agents" aria-labelledby="mcp-title">
             <div class="agents-grid shell">
                 <div class="agents-intro">
@@ -934,32 +973,14 @@
             </div>
         </section>
 
-        <section id="install" aria-labelledby="install-title">
-            <div class="closing shell">
-                <div>
-                    <p class="kicker" id="install-title">A little experiment</p>
-                    <p class="note">Gen-Wal is an experiment I'm building for myself. I wanted to keep the things that matter <em>visible</em>, rather than tucked away in another app.</p>
-                </div>
-                <div>
-                    <div class="install-command">
-                        <code id="install-command">curl -fsSL https://gen-wal.carboralabs.com/install | bash</code>
-                        <button class="copy-btn" type="button" data-copy="install-command">Copy</button>
-                    </div>
-                    <div class="closing-links">
-                        <a class="text-link" href="https://github.com/nicemit/gen-wal">GitHub</a>
-                        <a class="text-link" href="documentation.html">Documentation</a>
-                    </div>
-                </div>
-            </div>
-            <div class="horizon" aria-hidden="true">
-                <img src="examples/showcase/mistfield.jpg" alt="" width="3440" height="1440" loading="lazy">
-            </div>
-        </section>
+        <div class="horizon" aria-hidden="true">
+            <img src="examples/showcase/mistfield.jpg" alt="" width="3440" height="1440" loading="lazy">
+        </div>
     </main>
 
     <footer class="site-footer">
-        <span>Gen-Wal</span>
-        <span>Made for my own desktop</span>
+        <p class="footer-note"><span>A little experiment.</span> Gen-Wal is something I'm building for myself, to keep the things that matter <em>visible</em> rather than tucked away in another app.</p>
+        <span class="footer-meta"><img src="images/logo-mark.png" alt="" width="16" height="16">Gen-Wal · Made for my own desktop</span>
     </footer>
 
     <p class="sr-only" id="copy-status" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);"></p>

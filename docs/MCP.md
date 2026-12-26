@@ -28,6 +28,10 @@ curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
 ~/.gen-wal/venv/bin/python -m pip install -r ~/.gen-wal/requirements-mcp.txt
 ```
 
+MCP clients keep the server process they started, so after upgrading Gen-Wal
+reconnect or restart the `gen-wal` server in your client to pick up new tools,
+schemas and instructions.
+
 From a source checkout with an activated virtual environment:
 
 ```bash
@@ -93,6 +97,10 @@ example:
 
 ## Behavior
 
+- **Text-to-image is a background request**: `create_wallpaper` or
+  `preview_wallpaper` with `background: {kind: "generated", prompt: "..."}`
+  generates a new AI image from that description, then renders your text over
+  it. There is no separate image tool; `set_wallpaper` applies the result.
 - **Separated operations**: generation, preview, and composition never apply a
   wallpaper or mutate the desktop. Applying is an explicit `set_wallpaper`
   call with a catalog wallpaper ID, and it never regenerates the image.
@@ -298,9 +306,12 @@ for this week on the right, and put it on my desktop".
    }
    ```
 
-   Gen-Wal builds the prompt (asking for calm space on the right), generates
-   the background, renders the items exactly with Pillow, and catalogs the
-   result without applying it.
+Gen-Wal builds the prompt (asking for calm space on the right), generates
+the background, renders the items exactly with Pillow, and catalogs the
+result without applying it. `background.generation.description` keeps the
+scene you asked for and `background.generation.prompt` the exact text sent.
+Unknown background keys are rejected with a message naming them, so a typo
+such as `promt` fails loudly instead of being ignored.
 3. `preview_wallpaper` with the returned `wallpaper_id` and show it.
 4. `set_wallpaper` only when the user asks to apply it.
 

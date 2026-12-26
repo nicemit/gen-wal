@@ -730,11 +730,49 @@ class TestModelVisibility(unittest.TestCase):
 
 @unittest.skipUnless(MCP_AVAILABLE, "optional mcp>=2,<3 dependency is not installed")
 class TestMcpUsesTheSameConfiguration(unittest.TestCase):
+
     def call(self, server, name, arguments=None):
         result = asyncio.run(server.call_tool(name, arguments or {}))
         if result.structured_content is not None:
             return result.structured_content
         return json.loads(next(c.text for c in result.content if c.type == "text"))
+
+    def test_text_to_image_prompt_is_sent_and_recorded_through_mcp(self):
+        from src.mcp_server.server import create_server
+
+        with isolated_xdg() as (_, values):
+            cfg = fresh_config()
+            cfg["image_provider"] = "ai"
+            cfg["ai"]["providers"]["openrouter"]["api_key"] = OR_KEY
+            write_config(values, cfg)
+            server = create_server(wallpaper_service=WallpaperService(backend=FakeBackend()))
+            recorder = Recorder()
+            with mock.patch.object(openrouter, "generate_image", recorder):
+                created = self.call(
+                    server,
+                    "create_wallpaper",
+                    {
+                        "items": ["Ship it"],
+                        "background": {"kind": "generated", "prompt": "misty cedar forest at dawn"},
+                        "width": 640,
+                        "height": 360,
+                    },
+                )
+            self.assertTrue(created["ok"], created)
+            self.assertIn("misty cedar forest at dawn", recorder.calls[0]["prompt"])
+            generation = created["metadata"]["background"]["generation"]
+            self.assertEqual(generation["description"], "misty cedar forest at dawn")
+            self.assertIn("misty cedar forest at dawn", generation["prompt"])
+            self.assertIn("no text", generation["prompt"])
+            self.assertTrue(created["metadata"]["background"]["label"].startswith("OpenRouter · "))
+
+            rejected = self.call(
+                server,
+                "create_wallpaper",
+                {"items": ["Ship it"], "background": {"kind": "generated", "promt": "cedar"}},
+            )
+            self.assertFalse(rejected["ok"])
+            self.assertIn("promt", rejected["message"])
 
     def test_provider_switch_applies_to_mcp_without_changing_calls(self):
         from src.mcp_server.server import create_server

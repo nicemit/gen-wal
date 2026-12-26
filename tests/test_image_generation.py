@@ -147,6 +147,20 @@ class TestBackgroundRequests(unittest.TestCase):
         with self.assertRaises(ContentError):
             validate_background_preferences({"kind": "generated", "prompt": "   "})
 
+    def test_unknown_background_fields_are_rejected_not_ignored(self):
+        with self.assertRaises(ContentError) as raised:
+            validate_background_preferences({"kind": "generated", "promt": "cedar forest"})
+        self.assertIn("promt", str(raised.exception))
+        self.assertIn("prompt (text-to-image description)", str(raised.exception))
+        with self.assertRaises(ContentError):
+            validate_background_preferences({"kind": "generated", "seed": 4})
+        self.assertEqual(
+            validate_background_preferences(
+                {"kind": "generated", "description": "cedar forest", "type": "generated"}
+            )["prompt"],
+            "cedar forest",
+        )
+
     def test_openrouter_snaps_to_supported_aspect_ratios(self):
         cases = {
             (1920, 1080): "16:9",

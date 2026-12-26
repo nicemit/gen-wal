@@ -204,6 +204,18 @@ def validate_background_preferences(value: Any) -> dict[str, Any]:
         raise ContentError("background preferences must be an object")
     raw = dict(value)
     kind = str(raw.get("kind") or raw.get("type") or "generated").strip().lower()
+    unknown = sorted(
+        str(key)
+        for key in raw
+        if str(key) not in _BACKGROUND_KEYS
+    )
+    if unknown:
+        raise ContentError(
+            "Unknown background field(s): "
+            + ", ".join(unknown)
+            + ". Accepted: kind, prompt (text-to-image description), style, "
+            "backend, model, image_provider, path, plus an optional description."
+        )
     aliases = {
         "provider": "image_provider",
         "generated": "generated",
@@ -253,6 +265,28 @@ def validate_background_preferences(value: Any) -> dict[str, Any]:
 
 
 _GENERATION_FIELDS = ("prompt", "style", "backend", "model")
+# Every key a background request may carry; anything else is a mistake, not a
+# preference, so it is rejected instead of silently ignored.
+_BACKGROUND_KEYS = frozenset(
+    {
+        "kind",
+        "type",
+        "description",
+        "name",
+        "provider",
+        "image_provider",
+        "generated_provider",
+        "generated",
+        "file",
+        "image_file",
+        "user_file",
+        "path",
+        "current_desktop",
+        "current_wallpaper",
+        "desktop",
+        *_GENERATION_FIELDS,
+    }
+)
 
 
 def _validate_generation_fields(raw: Mapping[str, Any]) -> dict[str, Any]:

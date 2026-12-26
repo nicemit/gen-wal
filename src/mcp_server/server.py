@@ -60,7 +60,10 @@ BACKGROUND_DESCRIPTION = (
     "Background request. AI image from a short visual description: "
     "{kind:'generated',prompt:'misty Japanese cedar forest at dawn',"
     "style?:'landscape|architecture|abstract|scifi|minimal',"
-    "backend?:'openrouter|pollinations|openai|openai_compatible|ollama',model?:<id>}; "
+    "backend?:'openrouter|pollinations|openai|openai_compatible|ollama',model?:<id>}. "
+    "Use this whenever the user asks for an image from a description; the prompt "
+    "is expanded, composed and recorded in background.generation.description "
+    "(the exact sent text is in background.generation.prompt). "
     "Gen-Wal expands the description, reserves negative space where the text "
     "goes and asks for no text in the image. Describe only the scene, never "
     "the user's goals or reminders. The result's background.generation records "
@@ -69,7 +72,8 @@ BACKGROUND_DESCRIPTION = (
     "{kind:'image_provider',image_provider:<name>} for a procedural pattern ("
     + BACKGROUND_PATTERNS
     + "), {kind:'user_file',path:'/abs/image.png'} for any local JPEG/PNG/WEBP "
-    "(including an image you generated yourself), or {kind:'current_desktop'}"
+    "(including an image you generated yourself), or {kind:'current_desktop'}. "
+    "Unrecognised keys are rejected rather than ignored."
 )
 LENGTH_DESCRIPTION = (
     "number = reference px on a 1080p canvas (adapted to the display), "
@@ -482,7 +486,14 @@ def create_server(
             "and desktop management. Generation/preview/composition/refresh never "
             "apply; use set_wallpaper with "
             "a wallpaper_id to apply and unset_wallpaper to restore the original "
-            "desktop configuration. All operations run locally over stdio."
+            "desktop configuration. All operations run locally over stdio. "
+            "Text-to-image: create_wallpaper (or preview_wallpaper) with "
+            "background {kind:'generated', prompt:'<short scene description>'} "
+            "generates a new AI image from that prompt, records it in "
+            "background.generation.description, and composes your items over it; "
+            "then set_wallpaper with the returned wallpaper_id. Add "
+            "background.style, backend or model to steer it. A prompt that "
+            "cannot be generated returns an error instead of falling back."
         ),
     )
 

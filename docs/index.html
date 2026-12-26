@@ -209,7 +209,7 @@
         /* 1. Hero */
         .hero {
             display: grid;
-            grid-template-columns: var(--gutter) minmax(0, 5fr) minmax(0, 7fr);
+            grid-template-columns: var(--gutter) minmax(0, 1fr) minmax(0, 1.15fr) var(--gutter);
             column-gap: 0;
             align-items: center;
             min-height: min(calc(100vh - var(--header)), 860px);
@@ -219,7 +219,7 @@
         .hero-copy { grid-column: 2; padding-right: 56px; }
 
         h1 {
-            font-size: clamp(2.6rem, 4.2vw, 4.4rem);
+            font-size: clamp(2.6rem, calc(var(--shell) * 0.047), 4.4rem);
             line-height: 0.98;
         }
 
@@ -254,7 +254,7 @@
         .hero-visual::before {
             content: "";
             position: absolute;
-            inset: -8% -10% -14% 10%;
+            inset: -8% -6% -14% -6%;
             background: radial-gradient(ellipse at 60% 55%, rgba(154, 172, 207, 0.13), transparent 62%);
             animation: breathe 14s ease-in-out infinite;
             pointer-events: none;
@@ -268,11 +268,10 @@
         .hero-visual .frame {
             position: relative;
             border: 1px solid var(--line-strong);
-            border-right: 0;
             box-shadow: 0 40px 90px rgba(0, 0, 0, 0.5);
         }
 
-        .hero-visual img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+        .hero-visual img { display: block; width: 100%; height: auto; }
 
         .hero-visual figcaption {
             display: flex;
@@ -615,7 +614,6 @@
 
         @media (min-width: 1600px) {
             :root { --shell: min(1400px, calc(100vw - 160px)); }
-            h1 { font-size: 4.6rem; }
         }
 
         /* Tablet */
@@ -633,7 +631,7 @@
             .hero-copy .kicker, .hero-copy h1 { grid-column: 2 / 4; }
             .hero-copy .kicker { grid-row: 1; margin-bottom: -18px; }
             .hero-copy h1 { grid-row: 2; }
-            .hero-visual { grid-column: 2 / 5; grid-row: 3; }
+            .hero-visual { grid-column: 2 / 4; grid-row: 3; }
             .hero-text { grid-column: 2; grid-row: 4; }
             .lede { margin-top: 0; }
             .install-link { grid-column: 3; grid-row: 4; align-self: end; justify-self: end; margin: 0; }
@@ -673,9 +671,7 @@
 
             .hero { grid-template-columns: 16px minmax(0, 1fr) 16px; row-gap: 28px; padding-top: 32px; }
             .hero-copy .kicker, .hero-copy h1, .hero-text { grid-column: 2; }
-            .hero-visual { grid-column: 1 / 4; }
-            .hero-visual .frame { border-left: 0; }
-            .hero-visual figcaption { padding: 0 16px; }
+            .hero-visual { grid-column: 2; }
             .install-link { grid-column: 2; grid-row: 5; justify-self: start; }
 
             h1 { font-size: clamp(2.2rem, 10vw, 2.8rem); }
@@ -754,12 +750,42 @@
             </div>
             <figure class="hero-visual">
                 <div class="frame">
-                    <img src="examples/showcase/valley.jpg"
+                    <img id="hero-wallpaper" alt="" width="1920" height="1080" fetchpriority="high">
+                    <noscript><img src="examples/showcase/valley.jpg"
                         alt="A Gen-Wal wallpaper: this quarter's goals over a mountain valley at golden hour."
-                        width="1920" height="1080">
+                        width="1920" height="1080"></noscript>
                 </div>
-                <figcaption><span>editorial</span><span>1920 × 1080</span></figcaption>
+                <figcaption><span id="hero-preset">editorial</span><span id="hero-size">1920 × 1080</span></figcaption>
             </figure>
+            <script>
+                (() => {
+                    const wallpapers = [
+                        { name: "valley", preset: "editorial", width: 1920, height: 1080,
+                          alt: "A Gen-Wal wallpaper: this quarter's goals over a mountain valley at golden hour." },
+                        { name: "jetty", preset: "minimal", width: 2560, height: 1440,
+                          alt: "A Gen-Wal wallpaper: today's reminders beside a jetty in fog." },
+                        { name: "ridges", preset: "artistic", width: 1920, height: 1080,
+                          alt: "A Gen-Wal wallpaper: three intentions over layered generated ridges." },
+                        { name: "dunes", preset: "photography", width: 1920, height: 1080,
+                          alt: "A Gen-Wal wallpaper: a Marcus Aurelius quote over desert dunes at dusk." },
+                        { name: "mistfield", preset: "futuristic", width: 3440, height: 1440,
+                          alt: "A Gen-Wal ultrawide wallpaper: this week's focus over a misty field." },
+                    ];
+                    let previous = null;
+                    try { previous = localStorage.getItem("genwal-hero"); } catch (error) {}
+                    const choices = wallpapers.filter((wallpaper) => wallpaper.name !== previous);
+                    const pick = choices[Math.floor(Math.random() * choices.length)];
+                    try { localStorage.setItem("genwal-hero", pick.name); } catch (error) {}
+
+                    const image = document.getElementById("hero-wallpaper");
+                    image.width = pick.width;
+                    image.height = pick.height;
+                    image.alt = pick.alt;
+                    image.src = `examples/showcase/${pick.name}.jpg`;
+                    document.getElementById("hero-preset").textContent = pick.preset;
+                    document.getElementById("hero-size").textContent = `${pick.width} × ${pick.height}`;
+                })();
+            </script>
         </section>
 
         <section id="what" class="capabilities shell" aria-labelledby="what-title">

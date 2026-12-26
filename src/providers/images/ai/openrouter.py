@@ -33,6 +33,29 @@ def _base_url(config: dict) -> str:
     return config.get("base_url", BASE_URL).rstrip("/")
 
 
+def list_image_models() -> list[dict]:
+    """Text-to-image models from OpenRouter's public catalog that can fill a 16:9 canvas."""
+    response = requests.get(f"{BASE_URL}/images/models", headers={"User-Agent": "gen-wal"}, timeout=15)
+    response.raise_for_status()
+    models = []
+    for model in response.json().get("data", []):
+        inputs = (model.get("architecture") or {}).get("input_modalities") or []
+        params = model.get("supported_parameters") or {}
+        ratios = (params.get("aspect_ratio") or {}).get("values") or []
+        if "text" not in inputs or "16:9" not in ratios:
+            continue
+        tiers = (params.get("resolution") or {}).get("values") or []
+        models.append({
+            "id": model["id"],
+            "name": model.get("name", ""),
+            "aliases": [],
+            "ultrawide": "21:9" in ratios,
+            "max_resolution": tiers[-1] if tiers else "",
+            "key_required": True,
+        })
+    return models
+
+
 def _ratio_value(label: str) -> float:
     left, _, right = str(label).partition(":")
     return float(left) / float(right)

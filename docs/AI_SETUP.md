@@ -51,6 +51,11 @@ genwal ai configure                           # the installer's provider + key q
 genwal ai provider openrouter                 # switch provider (all stored keys are kept)
 genwal ai provider pollinations
 genwal ai provider local                      # local procedural backgrounds
+genwal ai model                               # the selected provider's image model
+genwal ai model --list                        # current image models from the provider's catalog
+genwal ai model google/gemini-3.1-flash-image # use another model (checked against the catalog)
+genwal ai model flux --provider pollinations  # set another provider's model
+genwal ai model --reset                       # back to the default model
 genwal ai key set --provider openrouter       # add or replace a key (prompted, not echoed)
 genwal ai key set --provider pollinations
 genwal ai key remove --provider openrouter    # delete a key; the provider stays selected
@@ -68,6 +73,26 @@ genwal ai disable [--forget-key]              # local backgrounds and bundled qu
   key, `genwal ai status` says so and tells you the command to fix it.
 - Switching to a provider that has no key is allowed. `ai provider` warns and
   shows the command to add the key.
+
+## Choosing the image model
+
+Each provider keeps its own model, so switching providers never loses your
+choice. `genwal ai model --list` reads the provider's public catalog:
+
+- **OpenRouter:** text-to-image models that can fill a 16:9 canvas, marked
+  `21:9` when they also do ultrawide, with their highest resolution tier.
+  The catalog has no prices; see https://openrouter.ai/models?output_modalities=image.
+- **Pollinations:** first-party image models. Short aliases such as `flux`
+  work. Models marked `paid` need a key with credit, and without a key the
+  free endpoint works with `flux`.
+
+`genwal ai model NAME` checks the name against that catalog and suggests close
+matches for a typo. `--force` saves a model that isn't listed, such as a private
+one. If the catalog can't be reached, the model is saved with a note. OpenAI,
+OpenAI-compatible servers and Ollama have no catalog, so their model is saved
+as given. The choice is stored in `ai.providers.<name>.image_model` (or
+`model` for OpenAI, OpenAI-compatible servers and Ollama), and it applies to
+the CLI, the daily run and MCP.
 
 ## When the selected provider is not configured
 
@@ -110,9 +135,9 @@ Gen-Wal never quietly swaps the selected provider for another one.
 - `image_provider: "ai"` uses the provider named in `ai.backend`. A pattern
   name (`mesh`, `waves`, ...) means local procedural backgrounds. This is what
   `genwal ai provider` and `enable`/`disable` change.
-- `ai.providers.<name>` holds that provider's key and settings. Change a setting
-  with, for example,
-  `genwal config set ai.providers.openrouter.image_model 'some/model'`.
+- `ai.providers.<name>` holds that provider's key and settings. Change the
+  model with `genwal ai model`, and other settings with, for example,
+  `genwal config set ai.providers.openrouter.image_resolution 2K`.
 - Configs from older versions with a single `ai.api_key` keep working. That key
   belongs to the provider in `ai.backend`. The first `genwal ai` change moves
   it into `ai.providers.<backend>`.

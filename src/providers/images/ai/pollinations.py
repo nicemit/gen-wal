@@ -14,6 +14,7 @@ from PIL import Image
 
 KEYED_URL = "https://gen.pollinations.ai/image/"
 FREE_URL = "https://image.pollinations.ai/prompt/"
+MODELS_URL = "https://gen.pollinations.ai/image/models"
 DEFAULT_MODEL = "flux"
 MAX_EDGE = 2048
 FREE_MAX_EDGE = 1024
@@ -35,6 +36,27 @@ def _api_key(config: dict) -> str:
     from src.ai_setup import adapter_key
 
     return adapter_key(config)
+
+
+def list_image_models() -> list[dict]:
+    """Image models in the Pollinations catalog; paid-only models need a key."""
+    response = requests.get(MODELS_URL, headers={"User-Agent": "gen-wal"}, timeout=15)
+    response.raise_for_status()
+    models = []
+    for model in response.json():
+        if model.get("output_modalities", ["image"]) != ["image"] or model.get("community"):
+            continue
+        if (model.get("health") or {}).get("listed") is False:
+            continue
+        models.append({
+            "id": model["name"],
+            "name": model.get("title", ""),
+            "aliases": list(model.get("aliases") or []),
+            "ultrawide": None,
+            "max_resolution": "",
+            "key_required": bool(model.get("paid_only")),
+        })
+    return models
 
 
 def _request_size(width: int, height: int, max_edge: int) -> tuple[int, int]:

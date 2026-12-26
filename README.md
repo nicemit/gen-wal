@@ -320,6 +320,8 @@ Gen-Wal is local-first:
   genwal ai status                            # provider, key state, problems; never shows keys
   genwal ai configure                         # choose a provider and enter its key
   genwal ai provider openrouter|pollinations|local
+  genwal ai model --list                      # the provider's current image models
+  genwal ai model google/gemini-3.1-flash-image
   genwal ai key set --provider openrouter     # prompted without echo
   genwal ai key remove --provider openrouter
   ```
@@ -381,6 +383,7 @@ genwal composition show|set KEY VALUE|reset [FIELD...]|options
 # Optional AI
 genwal ai status|configure|enable|disable
 genwal ai provider openrouter|pollinations|local
+genwal ai model [NAME] [--list|--reset] [--provider NAME]
 genwal ai key set|remove --provider NAME        # key prompted without echo
 
 # Automation

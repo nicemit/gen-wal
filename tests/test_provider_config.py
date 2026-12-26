@@ -428,6 +428,152 @@ class TestProviderInteroperability(unittest.TestCase):
             self.assertTrue(status["notes"])
 
 
+class FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.payload
+
+
+OPENROUTER_CATALOG = {"data": [
+    {"id": "acme/wide-4k", "name": "Acme Wide", "architecture": {"input_modalities": ["text", "image"]},
+     "supported_parameters": {"aspect_ratio": {"values": ["16:9", "21:9"]}, "resolution": {"values": ["1K", "4K"]}}},
+    {"id": "acme/standard", "name": "Acme Standard", "architecture": {"input_modalities": ["text"]},
+     "supported_parameters": {"aspect_ratio": {"values": ["1:1", "16:9"]}}},
+    {"id": "acme/remove-background", "architecture": {"input_modalities": ["image"]},
+     "supported_parameters": {"aspect_ratio": {"values": ["16:9"]}}},
+    {"id": "acme/panorama", "architecture": {"input_modalities": ["text"]}, "supported_parameters": {}},
+]}
+POLLINATIONS_CATALOG = [
+    {"name": "bfl/flux.1-schnell", "title": "FLUX Schnell", "aliases": ["flux"], "output_modalities": ["image"]},
+    {"name": "acme/paid-image", "title": "Paid", "paid_only": True, "output_modalities": ["image"]},
+    {"name": "acme/video", "output_modalities": ["video", "audio"]},
+    {"name": "community/someone/model", "community": True, "output_modalities": ["image"]},
+    {"name": "acme/hidden", "output_modalities": ["image"], "health": {"listed": False}},
+]
+CATALOGS = {
+    "openrouter": [{"id": "acme/wide-4k", "aliases": []}, {"id": "acme/standard", "aliases": []}],
+    "pollinations": [{"id": "bfl/flux.1-schnell", "aliases": ["flux"]}],
+}
+
+
+def ai_cli(*argv):
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    ai_setup.add_ai_parser(parser.add_subparsers(dest="command"))
+    args = parser.parse_args(["ai", *argv])
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = run_ai_command(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+class TestModelSelection(unittest.TestCase):
+    def catalogs(self):
+        return mock.patch.object(ai_setup, "list_models", side_effect=lambda provider: CATALOGS.get(provider))
+
+    def test_catalogs_keep_only_usable_image_models(self):
+        with mock.patch.object(openrouter.requests, "get", return_value=FakeResponse(OPENROUTER_CATALOG)):
+            models = {m["id"]: m for m in openrouter.list_image_models()}
+        self.assertEqual(set(models), {"acme/wide-4k", "acme/standard"})
+        self.assertTrue(models["acme/wide-4k"]["ultrawide"])
+        self.assertEqual(models["acme/wide-4k"]["max_resolution"], "4K")
+        self.assertFalse(models["acme/standard"]["ultrawide"])
+
+        with mock.patch.object(pollinations.requests, "get", return_value=FakeResponse(POLLINATIONS_CATALOG)):
+            models = {m["id"]: m for m in pollinations.list_image_models()}
+        self.assertEqual(set(models), {"bfl/flux.1-schnell", "acme/paid-image"})
+        self.assertEqual(models["bfl/flux.1-schnell"]["aliases"], ["flux"])
+        self.assertTrue(models["acme/paid-image"]["key_required"])
+
+    def test_set_model_is_checked_stored_per_provider_and_keeps_keys(self):
+        with isolated_xdg() as (_, values), self.catalogs():
+            cfg = fresh_config()
+            cfg["ai"]["providers"]["openrouter"]["api_key"] = OR_KEY
+            write_config(values, cfg)
+
+            ai_setup.set_model("openrouter", "acme/wide-4k")
+            ai_setup.set_model("pollinations", "flux")
+            saved = read(values)["ai"]["providers"]
+            self.assertEqual(saved["openrouter"]["image_model"], "acme/wide-4k")
+            self.assertEqual(saved["openrouter"]["api_key"], OR_KEY)
+            self.assertEqual(saved["pollinations"]["image_model"], "flux")
+            self.assertEqual(ai_status(read(values))["image_model"], "acme/wide-4k")
+
+            with self.assertRaisesRegex(ValueError, "Did you mean: acme/wide-4k"):
+                ai_setup.set_model("openrouter", "acme/wide-4")
+            with self.assertRaisesRegex(ValueError, "spaces"):
+                ai_setup.set_model("openrouter", "two words")
+            self.assertEqual(read(values)["ai"]["providers"]["openrouter"]["image_model"], "acme/wide-4k")
+
+            ai_setup.set_model("openrouter", "private/fine-tune", check=False)
+            self.assertEqual(read(values)["ai"]["providers"]["openrouter"]["image_model"], "private/fine-tune")
+            ai_setup.set_model("openrouter", None)
+            self.assertEqual(
+                read(values)["ai"]["providers"]["openrouter"]["image_model"], openrouter.DEFAULT_IMAGE_MODEL
+            )
+            self.assertEqual(read(values)["ai"]["providers"]["openrouter"]["api_key"], OR_KEY)
+
+    def test_unreachable_catalog_saves_with_a_note_and_other_adapters_use_their_field(self):
+        with isolated_xdg() as (_, values):
+            write_config(values, fresh_config())
+            with mock.patch.object(ai_setup, "list_models", side_effect=OSError("offline")):
+                _, note = ai_setup.set_model("openrouter", "acme/anything")
+            self.assertIn("saved without checking", note)
+            self.assertEqual(read(values)["ai"]["providers"]["openrouter"]["image_model"], "acme/anything")
+
+            _, note = ai_setup.set_model("openai", "gpt-image-1")
+            self.assertEqual(note, "")
+            self.assertEqual(read(values)["ai"]["providers"]["openai"], {"model": "gpt-image-1"})
+
+    def test_selected_model_reaches_the_adapter_and_the_catalog_entry(self):
+        with isolated_xdg() as (_, values), self.catalogs():
+            cfg = fresh_config()
+            cfg["ai"]["providers"]["openrouter"]["api_key"] = OR_KEY
+            write_config(values, cfg)
+            ai_setup.set_model("openrouter", "acme/standard")
+            recorder = Recorder()
+            service = WallpaperService(backend=FakeBackend())
+            with mock.patch.object(openrouter, "generate_image", recorder):
+                result = service.create_wallpaper(
+                    transient_content={"items": ["Stretch"]},
+                    background={"kind": "generated", "prompt": "quiet harbour"},
+                    resolution=(480, 270),
+                )
+            self.assertEqual(recorder.calls[0]["config"]["image_model"], "acme/standard")
+            generation = service.get_wallpaper(result.wallpaper_id)["background"]["generation"]
+            self.assertEqual(generation["model"], "acme/standard")
+
+    def test_cli_lists_marks_and_sets_models_without_showing_keys(self):
+        with isolated_xdg() as (_, values):
+            cfg = fresh_config()
+            cfg["ai"]["providers"]["openrouter"]["api_key"] = OR_KEY
+            cfg["ai"]["providers"]["openrouter"]["image_model"] = "acme/wide-4k"
+            write_config(values, cfg)
+            with mock.patch.object(openrouter.requests, "get", return_value=FakeResponse(OPENROUTER_CATALOG)):
+                code, out, _ = ai_cli("model", "--list")
+                self.assertEqual(code, 0)
+                self.assertRegex(out, r"\*\s+acme/wide-4k\s+21:9\s+up to 4K")
+                self.assertNotIn("remove-background", out)
+                self.assertNotIn(OR_KEY, out)
+
+                code, out, _ = ai_cli("model", "acme/standard")
+                self.assertEqual(code, 0)
+                self.assertIn("OpenRouter image model: acme/standard", out)
+                code, _, err = ai_cli("model", "acme/nope")
+                self.assertEqual(code, 1)
+                self.assertIn("--force", err)
+            code, out, _ = ai_cli("model")
+            self.assertEqual(out.strip(), "OpenRouter: acme/standard")
+            code, _, err = ai_cli("model", "acme/standard", "--list")
+            self.assertEqual(code, 1)
+
+
 @unittest.skipUnless(MCP_AVAILABLE, "optional mcp>=2,<3 dependency is not installed")
 class TestMcpUsesTheSameConfiguration(unittest.TestCase):
     def call(self, server, name, arguments=None):

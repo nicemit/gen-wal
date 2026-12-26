@@ -26,7 +26,7 @@ _genwal_completions()
             providers) COMPREPLY=( $(compgen -W "list" -- "$cur") ) ;;
             palette)  COMPREPLY=( $(compgen -W "preview" -- "$cur") ) ;;
             composition) COMPREPLY=( $(compgen -W "show set reset options" -- "$cur") ) ;;
-            ai)       COMPREPLY=( $(compgen -W "status configure provider key enable disable" -- "$cur") ) ;;
+            ai)       COMPREPLY=( $(compgen -W "status configure provider model key enable disable" -- "$cur") ) ;;
         esac
         return 0
     fi

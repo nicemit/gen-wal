@@ -474,6 +474,7 @@ genwal schedule show           # Full systemd debug output
 | `genwal ai status` | Show the image provider, whether its key is set, available providers, problems and fallback state (`--json`, `--short`); never shows keys |
 | `genwal ai configure` | Interactively choose the provider and enter its key (`--provider`, `--no-key`) |
 | `genwal ai provider [NAME]` | Show or switch the provider: `openrouter`, `pollinations`, `openai`, `openai_compatible`, `ollama`, `local`; keys are kept |
+| `genwal ai model [NAME] [--provider NAME]` | Show or set a provider's image model (`--list` shows the provider's catalog, `--reset` restores the default, `--force` skips the catalog check) |
 | `genwal ai key set [--provider NAME]` | Add or replace a provider key, prompted without echo (`--stdin` for scripts) |
 | `genwal ai key remove [--provider NAME]` | Delete a provider key; the selected provider does not change |
 | `genwal ai enable [--provider NAME]` | Use AI for images and, where supported, quotes (`--quotes-only`, `--images-only`, `--no-model-lookup`) |

@@ -20,6 +20,7 @@ and default settings.
 """
 from __future__ import annotations
 
+import difflib
 import getpass
 import importlib
 import json
@@ -36,6 +37,7 @@ LOCAL_QUOTE_PROVIDER = "csv"
 DEFAULT_TEXT_MODEL = "google/gemma-4-31b-it:free"
 KEY_SIGNUP_URL = "https://openrouter.ai/keys"
 MAX_KEY_LENGTH = 512
+MAX_MODEL_LENGTH = 200
 SETUP_MENU = ("openrouter", "pollinations", LOCAL)
 # Settings in a legacy flat ``ai`` block that always belong to one provider;
 # every other flat setting belongs to the flat block's backend.
@@ -414,6 +416,73 @@ def remove_key(provider: str) -> tuple[dict[str, Any], bool]:
     return status, bool(removed)
 
 
+def list_models(provider: str) -> list[dict[str, Any]] | None:
+    """The provider's current image-model catalog, or None if its adapter has none."""
+    _check_provider(provider, allow_local=False)
+    try:
+        module = importlib.import_module(f"src.providers.images.ai.{provider}")
+    except ImportError:
+        return None
+    lister = getattr(module, "list_image_models", None)
+    return lister() if lister else None
+
+
+def current_model(config: Mapping[str, Any], provider: str) -> str:
+    key = provider_info(provider)["image_model_key"]
+    return str(provider_config(_ai_block(config), provider).get(key) or "")
+
+
+def find_model(models: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
+    for model in models:
+        if name == model["id"] or name in model.get("aliases", []):
+            return model
+    return None
+
+
+def validate_model_name(name: Any) -> str:
+    text = str(name or "").strip()
+    if not text:
+        raise ValueError("The model name is empty")
+    if len(text) > MAX_MODEL_LENGTH or any(ch.isspace() or ord(ch) < 32 for ch in text):
+        raise ValueError("A model name cannot contain spaces or control characters")
+    return text
+
+
+def set_model(provider: str, name: str | None, *, check: bool = True) -> tuple[dict[str, Any], str]:
+    """Set a provider's image model, or with ``name=None`` go back to its default.
+
+    The name is checked against the provider's catalog when it has one; if the
+    catalog cannot be fetched the model is saved and the returned note says so.
+    """
+    _check_provider(provider, allow_local=False)
+    info = provider_info(provider)
+    field = info["image_model_key"]
+    value = info["defaults"].get(field) if name is None else validate_model_name(name)
+    note = ""
+    if name is not None and check:
+        try:
+            models = list_models(provider)
+        except Exception as exc:  # the catalog is a convenience; never block offline use
+            models = None
+            note = f"Could not check {info['label']}'s model list ({exc}); saved without checking."
+        if models is not None and find_model(models, value) is None:
+            close = difflib.get_close_matches(value, [model["id"] for model in models], n=3)
+            hint = f" Did you mean: {', '.join(close)}?" if close else ""
+            raise ValueError(
+                f"{value!r} is not in {info['label']}'s current image model list.{hint} "
+                f"See 'genwal ai model --list --provider {provider}', or save it anyway with --force"
+            )
+
+    def change(cfg: dict[str, Any]) -> None:
+        stored = cfg["ai"]["providers"].setdefault(provider, {})
+        if value:
+            stored[field] = value
+        else:
+            stored.pop(field, None)
+
+    return _mutate(change), note
+
+
 def _fetch_model_ids(url: str) -> list[str]:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "gen-wal"})
@@ -631,6 +700,17 @@ def add_ai_parser(subparsers) -> None:
                 "--stdin", action="store_true", help="Read the key from standard input (for scripts)"
             )
 
+    model_p = sub.add_parser("model", help="Show, set or list a provider's image model")
+    model_p.add_argument("name", nargs="?", help="Model to use, e.g. google/gemini-3.1-flash-image")
+    model_p.add_argument(
+        "--provider", choices=IMAGE_BACKENDS, help="Provider (default: the selected AI provider)"
+    )
+    model_action = model_p.add_mutually_exclusive_group()
+    model_action.add_argument("--list", action="store_true", help="List the provider's current image models")
+    model_action.add_argument("--reset", action="store_true", help="Go back to the provider's default model")
+    model_p.add_argument("--force", action="store_true", help="Save a model that is not in the provider's list")
+    model_p.add_argument("--json", action="store_true", help="With --list, print machine-readable JSON")
+
     enable_p = sub.add_parser("enable", help="Use the AI provider for images (and quotes when supported)")
     enable_p.add_argument(
         "--provider", "--backend", dest="backend", default=None, choices=IMAGE_BACKENDS,
@@ -701,6 +781,78 @@ def print_status(status: Mapping[str, Any]) -> None:
     print(f"  Config           : {status['config_path']}")
 
 
+_MODEL_LIST_NOTES = {
+    "openrouter": "Prices: https://openrouter.ai/models?output_modalities=image",
+    "pollinations": (
+        "Without a key Gen-Wal uses the free endpoint, which works with 'flux'. "
+        "Models marked 'paid' need a key with credit."
+    ),
+}
+
+
+def print_models(provider: str, models: list[dict[str, Any]], current: str) -> None:
+    label = provider_info(provider)["label"]
+    print(f"{label} image models ({len(models)}). Current: {current or 'provider default'}")
+    width = min(48, max((len(model["id"]) for model in models), default=0))
+    for model in models:
+        selected = current in [model["id"], *model.get("aliases", [])]
+        tags = []
+        if model.get("ultrawide") is True:
+            tags.append("21:9")
+        elif model.get("ultrawide") is False:
+            tags.append("16:9")
+        if model.get("max_resolution"):
+            tags.append(f"up to {model['max_resolution']}")
+        if provider == "pollinations" and model.get("key_required"):
+            tags.append("paid")
+        name = model.get("name", "")
+        if model.get("aliases"):
+            name = f"{name} (also: {', '.join(model['aliases'][:3])})"
+        print(f" {'*' if selected else ' '} {model['id']:<{width}}  {'  '.join(tags):<16} {name}")
+    if current and find_model(models, current) is None:
+        print(f"⚠️  The current model {current!r} is not in this list.")
+    if provider in _MODEL_LIST_NOTES:
+        print(_MODEL_LIST_NOTES[provider])
+    print(f"Set one with: genwal ai model NAME --provider {provider}")
+
+
+def _run_model_command(args) -> int:
+    from src.config import load_config
+
+    config = load_config()
+    provider = args.provider or active_backend(_ai_block(config))
+    _check_provider(provider, allow_local=False)
+    info = provider_info(provider)
+    if args.name and (args.list or args.reset):
+        raise ValueError("Give a model name, --list or --reset, not several")
+    if args.list:
+        try:
+            models = list_models(provider)
+        except Exception as exc:
+            raise ValueError(f"Could not fetch {info['label']}'s model list: {exc}") from None
+        current = current_model(config, provider)
+        if models is None:
+            print(f"{info['label']} has no model list Gen-Wal can read. Current: {current or 'none set'}")
+            print(f"Set a model with: genwal ai model NAME --provider {provider}")
+            return 0
+        if args.json:
+            print(json.dumps({"provider": provider, "current": current, "models": models}, indent=2))
+            return 0
+        print_models(provider, models, current)
+        return 0
+    if args.name or args.reset:
+        status, note = set_model(provider, None if args.reset else args.name, check=not args.force)
+        value = current_model(load_config(), provider)
+        print(f"✅ {info['label']} image model: {value or 'adapter default'}")
+        if note:
+            print(f"   {note}")
+        if status["active_provider"] != provider:
+            print(f"   The selected provider is {short_summary(status)}. Switch with: genwal ai provider {provider}")
+        return 0
+    print(f"{info['label']}: {current_model(config, provider) or 'no model set'}")
+    return 0
+
+
 def _not_ready_warning(status: Mapping[str, Any]) -> None:
     if status["image_generation"] == "ai" and status["problems"]:
         print(f"⚠️  {status['problems'][0]}")
@@ -720,6 +872,8 @@ def run_ai_command(args) -> int:
                 )
             configure_interactive(provider=args.provider, ask_key=not args.no_key)
             return 0
+        if command == "model":
+            return _run_model_command(args)
         if command == "provider":
             if not args.name:
                 print(short_summary(ai_status(load_config())))

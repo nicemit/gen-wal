@@ -9,6 +9,7 @@ the same render path.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
@@ -221,11 +222,24 @@ def validate_background_preferences(value: Any) -> dict[str, Any]:
             f"Unknown background kind {kind!r}; expected generated, "
             "image_provider, user_file or current_desktop"
         )
+    generation = _validate_generation_fields(raw)
     if normalized == "image_provider":
         provider = raw.get("image_provider") or raw.get("provider") or raw.get("name")
+        if provider is None and generation:
+            provider = "ai"
         if not isinstance(provider, str) or not provider.strip():
             raise ContentError("background.image_provider is required")
-        return {"kind": "image_provider", "image_provider": provider.strip()}
+        provider = provider.strip()
+        if generation and provider != "ai":
+            raise ContentError(
+                "background.prompt, style, backend and model need the 'ai' image "
+                f"provider; {provider!r} is a local pattern generator"
+            )
+        return {"kind": "image_provider", "image_provider": provider, **generation}
+    if generation and normalized != "generated":
+        raise ContentError(
+            "background.prompt, style, backend and model only apply to generated backgrounds"
+        )
     if normalized == "user_file":
         path = raw.get("path") or raw.get("file")
         if not isinstance(path, str) or not path.strip():
@@ -233,7 +247,147 @@ def validate_background_preferences(value: Any) -> dict[str, Any]:
         return {"kind": "user_file", "path": path.strip()}
     if normalized == "current_desktop":
         return {"kind": "current_desktop"}
+    if generation:
+        return {"kind": "generated", "image_provider": "ai", **generation}
     return {"kind": "generated"}
+
+
+_GENERATION_FIELDS = ("prompt", "style", "backend", "model")
+
+
+def _validate_generation_fields(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate the optional AI image request fields of a background."""
+    from src.ai_prompt import MAX_DESCRIPTION_LENGTH, clean_description, normalize_style
+    from src.ai_setup import IMAGE_BACKENDS
+
+    if "description" in raw and "prompt" not in raw:
+        raw = {**raw, "prompt": raw["description"]}
+    result: dict[str, Any] = {}
+    for key in _GENERATION_FIELDS:
+        value = raw.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise ContentError(f"background.{key} must be a string")
+        if key == "prompt":
+            if len(value) > MAX_DESCRIPTION_LENGTH * 2:
+                raise ContentError(
+                    f"background.prompt must be at most {MAX_DESCRIPTION_LENGTH} characters"
+                )
+            text = clean_description(value)
+            if not text:
+                raise ContentError("background.prompt must not be empty")
+            result["prompt"] = text
+        elif key == "style":
+            try:
+                style = normalize_style(value)
+            except ValueError as exc:
+                raise ContentError(str(exc)) from exc
+            if style:
+                result["style"] = style
+        elif key == "backend":
+            backend = value.strip().lower()
+            if backend not in IMAGE_BACKENDS:
+                raise ContentError(
+                    f"Unknown background.backend {value!r}; expected one of: "
+                    + ", ".join(IMAGE_BACKENDS)
+                )
+            result["backend"] = backend
+        else:
+            model = value.strip()
+            if not model or len(model) > 200:
+                raise ContentError("background.model must be 1-200 characters")
+            result["model"] = model
+    return result
+
+
+def _anchor_side(value: Any, choices: tuple[str, str, str]) -> str | None:
+    """Map an anchor (named or 'NN%') to one of low/center/high."""
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if text in choices:
+        return text
+    if text.endswith("%"):
+        try:
+            percent = float(text[:-1])
+        except ValueError:
+            return None
+        if percent < 40:
+            return choices[0]
+        if percent > 60:
+            return choices[2]
+        return choices[1]
+    return None
+
+
+def text_anchor(preferences: CompositionPreferences) -> tuple[str, str]:
+    """Where the text block will sit: (left|center|right, top|center|bottom)."""
+    from src.composition.presets import get_preset
+
+    spec = get_preset(preferences.preset)
+    position = preferences.position
+    side = (
+        _anchor_side(position.horizontal, ("left", "center", "right"))
+        or _anchor_side(preferences.typography.alignment, ("left", "center", "right"))
+        or spec.align
+    )
+    vertical = _anchor_side(position.vertical, ("top", "center", "bottom")) or spec.valign
+    return side, vertical
+
+
+def _place_on_photo(
+    preferences: CompositionPreferences, image: Image.Image
+) -> tuple[CompositionPreferences, dict[str, Any]]:
+    """Move side-aligned text to the clearly quieter side of a photograph.
+
+    Explicit positions are never changed, and nothing moves when the analysis
+    is not confident.
+    """
+    from src.composition.analysis import analyze_background
+
+    if preferences.position.horizontal is not None or preferences.typography.alignment:
+        return preferences, {}
+    side, _vertical = text_anchor(preferences)
+    if side not in ("left", "right"):
+        return preferences, {}
+    analysis = analyze_background(image)
+    placement = {
+        "source": "background_analysis",
+        "default_side": side,
+        "quieter_side": analysis["quieter_side"],
+        "confidence": analysis["confidence"],
+        "side": side,
+    }
+    if analysis["reliable"] and analysis["quieter_side"] != side:
+        placement["side"] = analysis["quieter_side"]
+        preferences = apply_composition_overrides(
+            preferences,
+            {
+                "position": {"horizontal": analysis["quieter_side"]},
+                "typography": {"alignment": side},
+            },
+        )
+    return preferences, placement
+
+
+def assert_prompt_excludes_content(prompt: str, document: ContentDocument | None) -> None:
+    """Refuse image prompts that repeat wallpaper content verbatim.
+
+    Image providers only receive visual requirements; the content itself is
+    rendered locally.
+    """
+    if not prompt or document is None:
+        return
+    folded = prompt.casefold()
+    for text in [document.title, *(item.text for item in document.items)]:
+        snippet = re.sub(r"\s+", " ", str(text or "")).strip().casefold()
+        if len(snippet) >= 12 and snippet in folded:
+            raise ContentError(
+                "background.prompt repeats wallpaper content; describe only the "
+                "visual scene. The content is rendered locally, never sent to the "
+                "image provider."
+            )
 
 
 @dataclass
@@ -260,6 +414,30 @@ class RenderArtifact:
     background: dict[str, Any] = field(default_factory=dict)
     image_provider_settings: dict[str, Any] = field(default_factory=dict)
     palette: dict[str, Any] = field(default_factory=dict)
+    background_image: Image.Image | None = None
+
+
+_STYLE_REFERENCE_KEYS = ("contrast", "text_color", "accent_color")
+
+
+def template_render_context(
+    render_context: Mapping[str, Any], *, replay_layout: bool
+) -> dict[str, Any]:
+    """Render context for composing new content from a template wallpaper.
+
+    Seed, palette and providers are always kept. The resolved layout (font
+    sizes, columns, rendered item selection) only fits the template's own
+    content, so for changed content only the resolved style (tone, text and
+    accent colors) is carried over and the layout is planned afresh.
+    """
+    context = _json_safe_copy(dict(render_context))
+    if not replay_layout:
+        snapshot = context.get("layout_snapshot")
+        snapshot = snapshot if isinstance(snapshot, Mapping) else {}
+        context["layout_snapshot"] = {
+            key: snapshot[key] for key in _STYLE_REFERENCE_KEYS if key in snapshot
+        }
+    return context
 
 
 def _json_safe_copy(value: Any) -> Any:
@@ -501,8 +679,14 @@ def render_wallpaper_asset(
     fallback_quote: bool = True,
     emit=None,
     render_context: Mapping[str, Any] | None = None,
+    background_image: Image.Image | None = None,
 ) -> RenderArtifact:
-    """Render a complete wallpaper image without touching the desktop."""
+    """Render a complete wallpaper image without touching the desktop.
+
+    *background_image* is an exact, already acquired background (a template
+    wallpaper's preserved background); *background* then only describes it and
+    nothing is fetched or generated.
+    """
     from src.color.strategies import apply_strategy, compute_color_strategy
     from src.composition.engine import render_document as compose_document
     from src.env import collect_env_signals
@@ -600,7 +784,13 @@ def render_wallpaper_asset(
     bg_spec = dict(background or {"kind": "generated"})
     bg_kind = bg_spec.get("kind", "generated")
     bg_description: dict[str, Any]
-    if bg_kind == "user_file":
+    if background_image is not None:
+        base_image = background_image.convert("RGB")
+        bg_description = {
+            key: value for key, value in bg_spec.items() if key != "source"
+        }
+        effective_resolution = resolution or native_size or base_image.size
+    elif bg_kind == "user_file":
         source = resolve_user_file(bg_spec["path"])
         base_image = load_background_image(source)
         bg_description = source.to_dict()
@@ -624,7 +814,7 @@ def render_wallpaper_asset(
         bg_description = source.to_dict()
         effective_resolution = resolution or native_size or base_image.size
     else:
-        if bg_kind == "image_provider" and bg_spec.get("image_provider"):
+        if bg_spec.get("image_provider"):
             image_name = str(bg_spec["image_provider"])
         if resolution is None:
             if native_size:
@@ -634,18 +824,78 @@ def render_wallpaper_asset(
         width, height = resolution
         log(f"🖼️  Generating Image ({image_name})...")
         image_prov = get_provider("image", image_name, cfg)
-        base_image = image_prov.generate(pattern_seed, env, cfg, width, height)
-        log("✨ Applying Post-Processing Enhancements...")
-        base_image = apply_vignette(base_image, strength=0.2)
-        base_image = apply_grain(base_image, seed=pattern_seed, strength=8)
+        generation: dict[str, Any] | None = None
+        if hasattr(image_prov, "generate_detailed"):
+            assert_prompt_excludes_content(str(bg_spec.get("prompt") or ""), document)
+            side, vertical = text_anchor(render_prefs)
+            request = {
+                key: bg_spec[key] for key in _GENERATION_FIELDS if bg_spec.get(key)
+            }
+            request.update(
+                text_side=side,
+                text_vertical=vertical,
+                tone=render_prefs.contrast.tone,
+                use_palette=not bg_spec.get("prompt"),
+            )
+            base_image, generation = image_prov.generate_detailed(
+                pattern_seed,
+                width,
+                height,
+                request=request,
+                palette=palette,
+                strict=bool(request.keys() & set(_GENERATION_FIELDS)),
+            )
+        else:
+            base_image = image_prov.generate(pattern_seed, env, cfg, width, height)
+        produced_by = image_name
+        if generation and generation.get("fallback"):
+            produced_by = generation["fallback"]["provider"]
+        if generation is None or generation.get("fallback"):
+            # Procedural patterns get a soft vignette and grain; photographic
+            # AI output is left untouched.
+            log("✨ Applying Post-Processing Enhancements...")
+            base_image = apply_vignette(base_image, strength=0.2)
+            base_image = apply_grain(base_image, seed=pattern_seed, strength=8)
         bg_description = {
             "kind": "generated",
-            "provider": image_name,
+            "provider": produced_by,
             "supported": True,
             "width": int(base_image.width),
             "height": int(base_image.height),
         }
+        if produced_by != image_name:
+            bg_description["requested_provider"] = image_name
+        if generation:
+            bg_description["generation"] = generation
         effective_resolution = resolution
+
+    if (
+        bg_kind in ("user_file", "current_desktop", "current_background")
+        and background_image is None
+        and not context
+    ):
+        render_prefs, placement = _place_on_photo(render_prefs, base_image)
+        if placement:
+            bg_description["placement"] = placement
+    photographic = bg_kind in ("user_file", "current_desktop", "current_background") or (
+        bg_kind in ("generated", "image_provider")
+        and isinstance(bg_description.get("generation"), Mapping)
+        and not bg_description["generation"].get("fallback")
+    )
+    if photographic and background_image is None and not context:
+        from src.composition.analysis import image_accent
+        from src.composition.presets import get_preset
+
+        accent = image_accent(base_image)
+        if accent is not None:
+            palette = dict(palette, accent="#{:02x}{:02x}{:02x}".format(*accent))
+        if render_prefs.contrast.scrim is None and render_prefs.design_version >= 2:
+            # Photographs keep their tones; the local veil behind the text
+            # still guarantees the contrast target.
+            render_prefs = apply_composition_overrides(
+                render_prefs,
+                {"contrast": {"scrim": round(get_preset(render_prefs.preset).scrim_strength * 0.5, 3)}},
+            )
 
     if resolution is None:
         if native_size and native_size[0] > 0 and native_size[1] > 0:
@@ -698,5 +948,6 @@ def render_wallpaper_asset(
         background=bg_description,
         image_provider_settings={"image_provider": image_name},
         palette=dict(palette),
+        background_image=base_image,
     )
     return artifact

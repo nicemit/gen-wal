@@ -4,520 +4,1018 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gen-Wal: Your goals, on your desktop</title>
+    <title>Gen-Wal</title>
     <meta name="description"
-        content="Gen-Wal is a Linux desktop wallpaper composition system that keeps your goals, reminders and intentions visible through your desktop wallpaper. KDE Plasma and GNOME, CLI and MCP.">
+        content="See your list of things on something you see every day. Your desktop wallpaper.">
     <link rel="canonical" href="https://gen-wal.carboralabs.com/">
-    <meta property="og:title" content="Gen-Wal: Your goals, on your desktop">
+    <meta property="og:title" content="Gen-Wal">
     <meta property="og:description"
-        content="A Linux desktop wallpaper composition system that keeps your goals, reminders and intentions visible.">
+        content="See your list of things on something you see every day. Your desktop wallpaper.">
     <meta property="og:url" content="https://gen-wal.carboralabs.com/">
-    <meta property="og:image" content="https://gen-wal.carboralabs.com/examples/presets/editorial.jpg">
+    <meta property="og:image" content="https://gen-wal.carboralabs.com/examples/showcase/valley.jpg">
     <link rel="icon" type="image/svg+xml" href="logo.svg?v=1">
 
-    <!-- Google Fonts: Inter & Orbitron -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Orbitron:wght@400;700;900&display=swap"
-        rel="stylesheet">
-
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['Courier New', 'Courier', 'monospace'],
-                        orbitron: ['Orbitron', 'sans-serif'],
-                    },
-                    colors: {
-                        bg: '#0a0a0a',
-                        card: '#171717',
-                        accent: '#3b82f6',
-                        text: '#e5e5e5',
-                        muted: '#888888',
-                    }
-                }
-            }
-        }
-    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,420;1,9..144,420&family=Source+Sans+3:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 
     <style>
+        :root {
+            --bg: #06080e;
+            --raise: #0a0e16;
+            --ink: #f4f0e8;
+            --muted: #a4adbb;
+            --faint: #7c8696;
+            --line: rgba(170, 182, 198, 0.15);
+            --line-strong: rgba(170, 182, 198, 0.3);
+            --accent: #9aaccf;
+            --code: #d7e0ec;
+            --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+            --sans: "Source Sans 3", "Segoe UI", sans-serif;
+            --mono: "IBM Plex Mono", ui-monospace, monospace;
+            --shell: min(1240px, calc(100vw - 80px));
+            --gutter: calc((100vw - var(--shell)) / 2);
+            --header: 64px;
+        }
+
+        * { box-sizing: border-box; }
+
+        html { scroll-behavior: smooth; }
+
+        html, body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            overflow-x: hidden;
+        }
+
         body {
-            background-color: #0a0a0a;
-            color: #e5e5e5;
+            font-family: var(--sans);
+            font-size: 1.0625rem;
+            line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
         }
 
-        .toast {
-            visibility: hidden;
+        img { display: block; max-width: 100%; height: auto; }
+        figure { margin: 0; }
+        a { color: inherit; text-decoration: none; }
+        button, summary { font: inherit; }
+        p { margin: 0; color: var(--muted); }
+        code { font-family: var(--mono); }
+
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+        .skip {
+            position: absolute;
+            left: 12px;
+            top: -48px;
+            z-index: 30;
+            padding: 8px 12px;
+            background: var(--ink);
+            color: var(--bg);
+        }
+
+        .skip:focus { top: 12px; }
+
+        /* Circuit texture */
+        .circuit {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100%;
+            max-width: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .trace, .trace-soft, .pulse {
+            fill: none;
+            stroke: #8ea0b4;
+            stroke-width: 1;
+            vector-effect: non-scaling-stroke;
+        }
+
+        .trace { opacity: 0.045; }
+        .trace-soft { opacity: 0.028; }
+        .via { fill: #8ea0b4; opacity: 0.05; }
+
+        .pulse {
+            stroke: #b7c4d6;
             opacity: 0;
-            transition: opacity 0.3s ease, bottom 0.3s ease;
-            bottom: 30px;
+            stroke-linecap: round;
+            stroke-dasharray: 26 974;
+            animation: travel 38s linear infinite;
         }
 
-        .toast.show {
-            visibility: visible;
-            opacity: 1;
-            bottom: 50px;
+        .pulse-b { animation-duration: 46s; animation-delay: -19s; stroke-dasharray: 20 980; }
+
+        @keyframes travel {
+            from { stroke-dashoffset: 1000; opacity: 0.07; }
+            50% { opacity: 0.11; }
+            to { stroke-dashoffset: 0; opacity: 0.07; }
         }
 
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(20px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        /* Header */
+        .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 12;
+            height: var(--header);
+            display: flex;
+            align-items: center;
+            background: rgba(6, 8, 14, 0.86);
+            border-bottom: 1px solid transparent;
+            backdrop-filter: blur(16px);
         }
 
-        .animate-fade-in-up {
-            animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-            opacity: 0;
+        .site-header.is-scrolled { border-bottom-color: var(--line); }
+
+        .nav {
+            position: relative;
+            width: var(--shell);
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         }
 
-        .delay-100 { animation-delay: 0.1s; }
-        .delay-200 { animation-delay: 0.2s; }
-        .delay-300 { animation-delay: 0.3s; }
+        .wordmark { font-family: var(--serif); font-size: 1.28rem; letter-spacing: -0.03em; }
 
-        .wavy-background {
+        .nav-links { display: flex; gap: 24px; color: var(--muted); font-size: 0.94rem; }
+        .nav-links a { position: relative; padding: 6px 0; transition: color 0.2s; }
+        .nav-links a:hover, .nav-links a[aria-current="true"] { color: var(--ink); }
+
+        .nav-links a::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 1px;
+            height: 1px;
+            background: var(--accent);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
+        }
+
+        .nav-links a[aria-current="true"]::after { transform: scaleX(1); }
+
+        .menu-toggle {
+            display: none;
+            border: 1px solid var(--line);
+            background: transparent;
+            color: var(--ink);
+            padding: 7px 11px;
+            cursor: pointer;
+        }
+
+        main, .site-footer { position: relative; z-index: 1; }
+
+        .shell { width: var(--shell); margin: 0 auto; }
+
+        .kicker {
+            margin: 0 0 18px;
+            color: var(--accent);
+            font-size: 0.74rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+        }
+
+        h1, h2, h3 { margin: 0; font-family: var(--serif); font-weight: 420; letter-spacing: -0.035em; }
+
+        .text-link {
+            color: var(--ink);
+            border-bottom: 1px solid var(--line-strong);
+            padding-bottom: 1px;
+            transition: color 0.2s, border-color 0.2s;
+        }
+
+        .text-link:hover { color: var(--accent); border-color: var(--accent); }
+
+        .copy-btn {
+            border: 1px solid var(--line);
+            background: transparent;
+            color: var(--muted);
+            padding: 4px 9px;
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            cursor: pointer;
+            transition: color 0.2s, border-color 0.2s;
+        }
+
+        .copy-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+        .copy-btn.is-copied { color: var(--accent); border-color: var(--accent); }
+
+        /* 1. Hero */
+        .hero {
+            display: grid;
+            grid-template-columns: var(--gutter) minmax(0, 5fr) minmax(0, 7fr);
+            column-gap: 0;
+            align-items: center;
+            min-height: min(calc(100vh - var(--header)), 860px);
+            padding: 48px 0 72px;
+        }
+
+        .hero-copy { grid-column: 2; padding-right: 56px; }
+
+        h1 {
+            font-size: clamp(2.6rem, 4.2vw, 4.4rem);
+            line-height: 0.98;
+        }
+
+        h1 span { display: block; }
+        h1 em { font-style: italic; color: var(--accent); }
+
+        .lede {
+            margin-top: 28px;
+            font-family: var(--serif);
+            font-style: italic;
+            font-size: 1.45rem;
+            color: var(--ink);
+            letter-spacing: -0.02em;
+        }
+
+        .hero-sentence { margin-top: 8px; max-width: 26rem; }
+
+        .install-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 32px;
+            font-family: var(--mono);
+            font-size: 0.86rem;
+        }
+
+        .install-link span { color: var(--accent); transition: transform 0.3s ease; }
+        .install-link:hover span { transform: translateX(4px); }
+
+        .hero-visual { grid-column: 3; position: relative; }
+
+        .hero-visual::before {
+            content: "";
+            position: absolute;
+            inset: -8% -10% -14% 10%;
+            background: radial-gradient(ellipse at 60% 55%, rgba(154, 172, 207, 0.13), transparent 62%);
+            animation: breathe 14s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes breathe {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+
+        .hero-visual .frame {
+            position: relative;
+            border: 1px solid var(--line-strong);
+            border-right: 0;
+            box-shadow: 0 40px 90px rgba(0, 0, 0, 0.5);
+        }
+
+        .hero-visual img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+
+        .hero-visual figcaption {
+            display: flex;
+            gap: 18px;
+            margin-top: 12px;
+            color: var(--faint);
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            letter-spacing: 0.04em;
+        }
+
+        /* 2. Capabilities */
+        .capabilities {
+            display: grid;
+            grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+            gap: 72px;
+            align-items: center;
+            padding: 96px 0;
+        }
+
+        .collage {
+            position: relative;
+            aspect-ratio: 3 / 2;
+        }
+
+        .collage img {
+            position: absolute;
+            border: 1px solid var(--line);
+            object-fit: cover;
+        }
+
+        .collage .wide {
+            top: 0;
+            right: 0;
+            width: 80%;
+            aspect-ratio: 16 / 9;
+        }
+
+        .collage .tall {
+            left: 0;
+            bottom: 0;
+            width: 36%;
+            aspect-ratio: 4 / 5;
+            object-position: 50% 100%;
+            box-shadow: 18px 24px 60px rgba(0, 0, 0, 0.55);
+        }
+
+        .collage figcaption {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            width: 58%;
+            color: var(--faint);
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            letter-spacing: 0.04em;
+            text-align: right;
+        }
+
+        .groups { list-style: none; margin: 0; padding: 0; }
+
+        .group {
+            display: grid;
+            grid-template-columns: 44px minmax(0, 1fr);
+            gap: 0 12px;
+            align-content: start;
+            padding: 22px 0;
+            border-top: 1px solid var(--line);
+        }
+
+        .group:last-child { border-bottom: 1px solid var(--line); }
+
+        .group .num {
+            grid-row: span 3;
+            padding-top: 6px;
+            color: var(--accent);
+            font-family: var(--mono);
+            font-size: 0.74rem;
+        }
+
+        .group h3 { font-size: 1.4rem; margin-bottom: 6px; }
+        .group p { font-size: 0.98rem; }
+
+        .detail { margin-top: 12px; }
+
+        .detail-code {
+            color: var(--faint);
+            font-family: var(--mono);
+            font-size: 0.76rem;
+        }
+
+        .detail-code b { color: var(--code); font-weight: 400; }
+
+        .swatches { display: flex; gap: 6px; }
+
+        .swatches img {
+            flex: 1 1 0;
+            min-width: 0;
+            max-width: 56px;
+            aspect-ratio: 16 / 9;
+            object-fit: cover;
+            border: 1px solid var(--line);
+            opacity: 0.85;
+            transition: opacity 0.2s, transform 0.3s ease;
+        }
+
+        .swatches img:hover { opacity: 1; transform: translateY(-2px); }
+
+        .pair {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            font-family: var(--mono);
+            font-size: 0.76rem;
+            color: var(--code);
+        }
+
+        .pair i { width: 28px; height: 1px; background: var(--line-strong); }
+
+        .timeline {
+            position: relative;
+            height: 22px;
+            max-width: 280px;
+            border-bottom: 1px solid var(--line-strong);
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--faint);
+        }
+
+        .timeline span { position: absolute; bottom: 6px; }
+        .timeline span::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: -7px;
+            width: 1px;
+            height: 6px;
+            background: var(--accent);
+        }
+
+        /* 3. MCP and CLI */
+        .agents {
             background:
-                radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
-                radial-gradient(circle at 100% 0%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
-                radial-gradient(circle at 0% 100%, rgba(249, 115, 22, 0.15) 0%, transparent 50%);
-            background-size: 200% 200%;
-            animation: wavePulse 15s ease-in-out infinite alternate;
+                linear-gradient(180deg, rgba(154, 172, 207, 0.045), transparent 30%),
+                var(--raise);
+            border-top: 1px solid var(--line);
+            border-bottom: 1px solid var(--line);
         }
 
-        @keyframes wavePulse {
-            0% { background-position: 0% 50%; opacity: 0.8; }
-            50% { background-position: 100% 50%; opacity: 1; }
-            100% { background-position: 50% 50%; opacity: 0.8; }
+        .agents-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+            gap: 40px 64px;
+            padding: 96px 0;
+        }
+
+        h2 { font-size: clamp(2rem, 3.2vw, 2.9rem); line-height: 1.02; }
+
+        .agents-intro p { margin-top: 18px; max-width: 30rem; }
+        .agents-intro .clients { margin-top: 24px; display: flex; gap: 10px 22px; flex-wrap: wrap; }
+
+        .clients span {
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            color: var(--code);
+            padding-bottom: 3px;
+            border-bottom: 1px solid var(--line-strong);
+        }
+
+        .term {
+            background: #060910;
+            border: 1px solid var(--line);
+            min-width: 0;
+        }
+
+        .term-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--line);
+            color: var(--faint);
+            font-family: var(--mono);
+            font-size: 0.74rem;
+        }
+
+        .term-bar + pre + .term-bar { border-top: 1px solid var(--line); }
+
+        pre {
+            margin: 0;
+            padding: 16px;
+            overflow-x: auto;
+            color: var(--code);
+            font-family: var(--mono);
+            font-size: 0.82rem;
+            line-height: 1.7;
+        }
+
+        .k { color: var(--accent); }
+
+        .cli pre span { display: block; }
+        .cli pre span::before { content: "$ "; color: var(--faint); }
+
+        .cli-foot { margin-top: 14px; font-size: 0.92rem; }
+
+        .catalog { align-self: start; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line); }
+
+        .catalog summary {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 20px 0;
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .catalog summary::-webkit-details-marker { display: none; }
+
+        .catalog .count { font-family: var(--mono); font-size: 0.84rem; color: var(--code); }
+        .catalog .count b { color: var(--accent); font-weight: 400; }
+
+        .catalog .explore { color: var(--muted); font-size: 0.94rem; transition: color 0.2s; }
+        .catalog summary:hover .explore { color: var(--ink); }
+        .catalog .explore::after { content: " +"; color: var(--accent); }
+        .catalog[open] .explore::after { content: " −"; }
+
+        .tool-groups {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 36px;
+            padding-bottom: 24px;
+        }
+
+        .tool-groups h3 {
+            margin: 12px 0 6px;
+            font-family: var(--sans);
+            font-size: 0.74rem;
+            font-weight: 500;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--faint);
+        }
+
+        .tool-groups dl { margin: 0; }
+
+        .tool-groups dt {
+            margin-top: 10px;
+            color: var(--accent);
+            font-family: var(--mono);
+            font-size: 0.8rem;
+        }
+
+        .tool-groups dd { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+
+        /* 4. Install and note */
+        .closing {
+            display: grid;
+            grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+            gap: 48px 72px;
+            align-items: end;
+            padding: 112px 0 56px;
+        }
+
+        .note {
+            font-family: var(--serif);
+            font-size: clamp(1.6rem, 2.7vw, 2.35rem);
+            line-height: 1.25;
+            letter-spacing: -0.025em;
+            color: var(--ink);
+        }
+
+        .note em { font-style: italic; color: var(--accent); }
+
+        .install-command {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 14px 16px 18px;
+            border: 1px solid var(--line-strong);
+            background: #060910;
+        }
+
+        .install-command code {
+            flex: 1;
+            min-width: 0;
+            overflow-x: auto;
+            white-space: nowrap;
+            color: var(--code);
+            font-size: 0.8rem;
+        }
+
+        .closing-links { display: flex; gap: 24px; margin-top: 18px; font-size: 0.95rem; }
+
+        .horizon {
+            position: relative;
+            margin-top: 8px;
+        }
+
+        .horizon { overflow: hidden; }
+
+        .horizon img {
+            width: 240%;
+            max-width: none;
+            margin-left: -140%;
+            height: clamp(160px, 18vw, 340px);
+            object-fit: cover;
+            object-position: 100% 30%;
+            opacity: 0.5;
+        }
+
+        .horizon::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, var(--bg) 0%, rgba(6, 8, 14, 0.35) 45%, var(--bg) 100%);
+        }
+
+        .site-footer {
+            width: var(--shell);
+            margin: -56px auto 0;
+            padding-bottom: 36px;
+            display: flex;
+            justify-content: space-between;
+            color: var(--faint);
+            font-size: 0.86rem;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            .pulse, .hero-visual::before { animation: none; }
+            .pulse { opacity: 0; }
+            * { transition: none !important; }
+        }
+
+        @media (min-width: 1101px) {
+            h1 span { white-space: nowrap; }
+        }
+
+        @media (min-width: 1600px) {
+            :root { --shell: min(1400px, calc(100vw - 160px)); }
+            h1 { font-size: 4.6rem; }
+        }
+
+        /* Tablet */
+        @media (max-width: 1100px) {
+            :root { --shell: calc(100vw - 48px); }
+
+            .hero {
+                grid-template-columns: var(--gutter) minmax(0, 1fr) minmax(0, 1fr) var(--gutter);
+                row-gap: 36px;
+                min-height: 0;
+                padding-top: 40px;
+            }
+
+            .hero-copy { display: contents; }
+            .hero-copy .kicker, .hero-copy h1 { grid-column: 2 / 4; }
+            .hero-copy .kicker { grid-row: 1; margin-bottom: -18px; }
+            .hero-copy h1 { grid-row: 2; }
+            .hero-visual { grid-column: 2 / 5; grid-row: 3; }
+            .hero-text { grid-column: 2; grid-row: 4; }
+            .lede { margin-top: 0; }
+            .install-link { grid-column: 3; grid-row: 4; align-self: end; justify-self: end; margin: 0; }
+
+            .capabilities { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+            .groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+            .group:last-child { border-bottom: 0; }
+
+            .agents-grid { grid-template-columns: minmax(0, 1fr); }
+            .closing { grid-template-columns: minmax(0, 1fr); }
+            .note { max-width: 36rem; }
+        }
+
+        /* Mobile */
+        @media (max-width: 720px) {
+            :root { --shell: calc(100vw - 32px); --header: 58px; }
+
+            .menu-toggle { display: inline-flex; }
+
+            .nav-links {
+                display: none;
+                position: absolute;
+                top: calc(100% + 10px);
+                left: 0;
+                right: 0;
+                padding: 8px 0;
+                flex-direction: column;
+                gap: 0;
+                background: var(--raise);
+                border: 1px solid var(--line);
+                z-index: 20;
+            }
+
+            .nav-links.open { display: flex; }
+            .nav-links a { padding: 12px 16px; }
+            .nav-links a::after { display: none; }
+
+            .hero { grid-template-columns: 16px minmax(0, 1fr) 16px; row-gap: 28px; padding-top: 32px; }
+            .hero-copy .kicker, .hero-copy h1, .hero-text { grid-column: 2; }
+            .hero-visual { grid-column: 1 / 4; }
+            .hero-visual .frame { border-left: 0; }
+            .hero-visual figcaption { padding: 0 16px; }
+            .install-link { grid-column: 2; grid-row: 5; justify-self: start; }
+
+            h1 { font-size: clamp(2.2rem, 10vw, 2.8rem); }
+            .lede { margin-top: 0; }
+
+            .capabilities { padding: 72px 0; }
+            .collage { margin-right: -16px; }
+            .collage figcaption { display: none; }
+            .groups { display: block; }
+            .group:last-child { border-bottom: 1px solid var(--line); }
+
+            .agents-grid { padding: 72px 0; }
+            .tool-groups { grid-template-columns: minmax(0, 1fr); }
+
+            .closing { padding-top: 80px; }
+            .site-footer { flex-direction: column; gap: 4px; margin-top: -40px; }
         }
     </style>
 </head>
 
-<body
-    class="relative flex flex-col min-h-screen items-center justify-center p-4 md:p-8 text-center antialiased selection:bg-accent selection:text-white overflow-x-hidden">
+<body>
+    <a class="skip" href="#main">Skip to content</a>
 
-    <div class="fixed inset-0 z-0 wavy-background pointer-events-none"></div>
+    <svg class="circuit" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true">
+        <path class="trace" d="M28 0 V168 H86 V246 H42 V410" />
+        <path class="trace" d="M0 92 H118 V54 H196" />
+        <path class="trace" d="M86 246 H154 V312 H96" />
+        <path class="trace-soft" d="M42 410 H128 V498" />
+        <path class="trace" d="M0 860 V920 H74 V1000" />
+        <path class="trace" d="M74 920 H168 V968 H248" />
+        <path class="trace-soft" d="M28 780 H96 V860" />
+        <path class="trace" d="M1572 0 V142 H1510 V228 H1564 V390" />
+        <path class="trace" d="M1600 78 H1478 V40 H1398" />
+        <path class="trace" d="M1510 228 H1436 V296 H1498" />
+        <path class="trace-soft" d="M1564 390 H1472 V476" />
+        <path class="trace" d="M1600 848 V918 H1524 V1000" />
+        <path class="trace" d="M1524 918 H1430 V966 H1352" />
+        <path class="trace-soft" d="M1572 764 H1502 V848" />
+        <circle class="via" cx="86" cy="168" r="2.2" />
+        <circle class="via" cx="86" cy="246" r="2.2" />
+        <circle class="via" cx="1510" cy="142" r="2.2" />
+        <circle class="via" cx="1510" cy="228" r="2.2" />
+        <circle class="via" cx="74" cy="920" r="2.2" />
+        <circle class="via" cx="1524" cy="918" r="2.2" />
+        <path class="pulse" pathLength="1000" d="M28 0 V168 H86 V246 H42 V410 H128" />
+        <path class="pulse pulse-b" pathLength="1000" d="M1572 0 V142 H1510 V228 H1564 V390 H1472" />
+    </svg>
 
-    <div class="relative z-10 w-full max-w-7xl my-auto p-4 md:p-8">
-
-        <!-- Hero -->
-        <div class="flex flex-col items-center justify-center mb-16 lg:mb-24 mt-4 lg:mt-12 w-full">
-            <div class="space-y-6 md:space-y-8 text-center animate-fade-in-up flex flex-col items-center max-w-4xl mx-auto w-full">
-                <header class="space-y-6 md:space-y-8 flex flex-col items-center w-full">
-                    <div class="flex items-center justify-center gap-4 md:gap-6">
-                        <img src="images/logo.png?v=8" alt="Gen-Wal Logo"
-                            class="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 drop-shadow-[0_0_15px_rgba(59,130,246,0.3)]">
-                        <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tighter font-orbitron text-white drop-shadow-lg">
-                            Gen-Wal
-                        </h1>
-                    </div>
-
-                    <div class="min-h-[140px] flex flex-col justify-center">
-                        <p id="hero-title"
-                            class="text-3xl sm:text-4xl md:text-5xl font-light text-neutral-200 leading-relaxed max-w-2xl mx-auto transition-opacity duration-500 opacity-0 font-orbitron">
-                        </p>
-                        <p id="hero-subtitle"
-                            class="text-base md:text-lg text-neutral-500 font-mono pt-4 transition-opacity duration-500 delay-200 opacity-0">
-                        </p>
-                    </div>
-
-                    <div class="pt-2 max-w-2xl mx-auto text-neutral-400 font-light text-base md:text-lg leading-relaxed px-4">
-                        <p>
-                            A Linux desktop wallpaper composition system that keeps your goals, reminders and
-                            intentions visible through your desktop wallpaper. Nothing to click, nothing to dismiss,
-                            and your original wallpaper can always be restored.
-                        </p>
-                    </div>
-
-                    <!-- Install Command -->
-                    <div class="w-full max-w-3xl mx-auto px-4 mt-8 animate-fade-in-up delay-100">
-                        <div onclick="copyCommand()"
-                            class="group relative flex items-center justify-between gap-4 rounded-lg border border-neutral-800 bg-card px-6 sm:px-8 py-5 sm:py-6 font-mono text-sm sm:text-base md:text-lg lg:text-xl transition-colors hover:border-neutral-700 cursor-pointer shadow-lg w-full">
-                            <code id="install-command" class="text-accent break-all text-left">curl -fsSL https://gen-wal.carboralabs.com/install | bash</code>
-                            <button
-                                class="shrink-0 rounded bg-white/5 px-4 sm:px-6 py-2 sm:py-3 text-sm font-medium text-muted transition-colors hover:bg-white/10 hover:text-white border border-white/10 group-hover:border-white/20">
-                                Copy
-                            </button>
-                        </div>
-
-                        <div class="mt-6 flex flex-col items-center text-sm md:text-base font-mono space-y-4">
-                            <p class="text-neutral-500 text-center">
-                                KDE Plasma &amp; GNOME. Installs the latest release. No API key needed; AI is optional.
-                            </p>
-                            <p class="text-neutral-600 text-center text-xs md:text-sm">
-                                Options: <code class="text-neutral-400">| bash -s -- --version 2.0.0</code>
-                                · <code class="text-neutral-400">--mcp</code> for AI agent support
-                                · <code class="text-neutral-400">--yes</code> for non-interactive installs
-                            </p>
-                            <div class="flex flex-wrap gap-4 justify-center mt-4">
-                                <a href="documentation.html" class="bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-300 font-medium px-6 py-3 rounded-lg text-sm shadow-md transition-all hover:scale-105">
-                                    📖 Documentation
-                                </a>
-                                <a href="gallery.html" class="bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-300 font-medium px-6 py-3 rounded-lg text-sm shadow-md transition-all hover:scale-105">
-                                    🎨 Themes &amp; Configs
-                                </a>
-                                <a href="https://github.com/nicemit/gen-wal" target="_blank" class="bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-300 font-medium px-6 py-3 rounded-lg text-sm shadow-md transition-all hover:scale-105">
-                                    ⌥ GitHub
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </header>
-
-                <script>
-                    const heroTexts = [
-                        { title: "You already look at your desktop all day.", subtitle: "Let it show what you decided matters." },
-                        { title: "Nothing to click.", subtitle: "Nothing to check." },
-                        { title: "Your goals, in plain sight.", subtitle: "Rendered exactly, never hallucinated." },
-                        { title: "Motivation apps scream.", subtitle: "This one whispers." },
-                        { title: "Attention follows what surrounds it.", subtitle: "Change the surroundings." },
-                        { title: "Keep your wallpaper.", subtitle: "Add your intentions on top." },
-                        { title: "What you see every day matters.", subtitle: "Even if you don’t notice it." }
-                    ];
-                    const selectedText = heroTexts[Math.floor(Math.random() * heroTexts.length)];
-                    const titleEl = document.getElementById('hero-title');
-                    const subtitleEl = document.getElementById('hero-subtitle');
-                    titleEl.innerText = selectedText.title;
-                    subtitleEl.innerText = selectedText.subtitle;
-                    requestAnimationFrame(() => {
-                        titleEl.classList.remove('opacity-0');
-                        subtitleEl.classList.remove('opacity-0');
-                    });
-                </script>
-            </div>
+    <header class="site-header">
+        <div class="nav">
+            <a class="wordmark" href="#main">Gen-Wal</a>
+            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+            <nav class="nav-links" id="nav-links" aria-label="Primary">
+                <a href="#what">What it does</a>
+                <a href="#mcp">MCP</a>
+                <a href="https://github.com/nicemit/gen-wal">GitHub</a>
+                <a href="documentation.html">Documentation</a>
+            </nav>
         </div>
+    </header>
 
-        <!-- Presets -->
-        <section class="pt-8 pb-16 md:pb-24 animate-fade-in-up delay-200 w-full">
-            <h2 class="text-3xl md:text-4xl font-bold mb-4 font-orbitron text-center text-neutral-300">
-                Five Composition Presets
-            </h2>
-            <p class="text-center text-neutral-500 max-w-2xl mx-auto mb-12 font-light text-lg">
-                The same goals, five design systems. Adaptive typography that stays comfortable from 1080p to
-                ultrawide, configurable position, sizes, margins and spacing, safe areas for icons, docks and
-                panels, and automatic contrast over any background.
-            </p>
-            <div id="presets-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 max-w-7xl mx-auto px-4 w-full"></div>
-            <p class="text-center text-xs text-neutral-600 mt-6 font-mono">
-                Real output from the composition engine. All text is rendered locally with Pillow.
-            </p>
-            <script>
-                const presets = [
-                    ["minimal", "Minimal"],
-                    ["editorial", "Editorial"],
-                    ["artistic", "Artistic"],
-                    ["futuristic", "Futuristic"],
-                    ["photography", "Photography"],
-                ];
-                document.getElementById('presets-grid').innerHTML = presets.map(([file, label]) => `
-                    <a href="examples/presets/${file}.jpg" target="_blank" class="flex flex-col gap-3 group">
-                        <img src="examples/presets/${file}.jpg" alt="${label} preset" loading="lazy"
-                            class="w-full aspect-[16/9] object-cover rounded-xl border border-neutral-800 shadow-lg group-hover:border-neutral-600 transition-colors">
-                        <span class="text-xs text-neutral-500 font-mono text-center uppercase tracking-widest">${label}</span>
-                    </a>
-                `).join('');
-            </script>
-        </section>
-
-        <!-- Features -->
-        <section class="pb-16 md:pb-24 w-full">
-            <h2 class="text-3xl md:text-4xl font-bold mb-12 font-orbitron text-center text-neutral-300">
-                What It Does
-            </h2>
-            <div id="features-grid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 text-left max-w-7xl mx-auto px-4"></div>
-            <script>
-                const features = [
-                    ["📝", "Generic content documents", "Goals, reminders, intentions, quotes or your own types, with a display-only done flag. Combine several content sources in order."],
-                    ["🖼️", "Any background", "Nine procedural image providers, optional AI backgrounds, a local image file, or the wallpaper you already have."],
-                    ["🎛️", "Five presets", "Minimal, editorial, artistic, futuristic and photography, each with its own typography and layout system. Move the text, change sizes, margins and spacing with genwal composition."],
-                    ["🔤", "Exact text", "Text is drawn by Pillow, never by an image model. Wording is exact and your content never leaves your machine."],
-                    ["🖥️", "KDE Plasma & GNOME", "Desktop backends with explicit capability detection. Unsupported operations return clear errors, never approximations."],
-                    ["🛡️", "Safe apply & restore", "The complete original wallpaper configuration is captured before applying. genwal unset restores it only while Gen-Wal's wallpaper is still active."],
-                    ["🗂️", "Catalog with stable IDs", "Every wallpaper gets a wp_… ID. Generate, preview and apply are separate steps; applying never regenerates."],
-                    ["🔁", "Background-only refresh", "Re-render a wallpaper's exact saved content, palette, typography and layout over a new background."],
-                    ["⏱️", "Change detection", "An optional systemd user timer notices when you change your wallpaper and recomposes over it after a delay."],
-                    ["🤖", "MCP server", "An optional stdio MCP server gives AI agents 20 tools for wallpapers, layout preferences and content, plus image and metadata resources."],
-                    ["🔗", "One service layer", "The CLI and the MCP server share the same catalog and services, so IDs created in one work in the other."],
-                    ["🔒", "Local-first", "No accounts, analytics or network listener. Works without an API key; AI quotes and backgrounds are opt-in with genwal ai enable."],
-                ];
-                document.getElementById('features-grid').innerHTML = features.map(([icon, title, body]) => `
-                    <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-accent/40 transition-colors">
-                        <h3 class="text-xl font-semibold mb-3 text-neutral-200"><span class="mr-2">${icon}</span>${title}</h3>
-                        <p class="text-base text-gray-400 font-light leading-relaxed">${body}</p>
-                    </div>
-                `).join('');
-            </script>
-        </section>
-
-        <!-- How It Works -->
-        <section class="pb-16 md:pb-24 w-full">
-            <h2 class="text-3xl md:text-4xl font-bold mb-12 font-orbitron text-center text-neutral-300">
-                How It Works
-            </h2>
-            <div class="max-w-6xl mx-auto flex flex-col items-center px-4 w-full">
-                <div id="pipeline" class="flex flex-col lg:flex-row items-stretch lg:items-center justify-center text-neutral-400 font-mono text-sm sm:text-base w-full"></div>
-                <p class="text-neutral-500 font-light max-w-3xl mx-auto mt-10 text-base md:text-lg leading-relaxed">
-                    Before applying, Gen-Wal records your desktop's complete wallpaper configuration, including the
-                    wallpaper plugin and its parameters. Composing over your current wallpaper always uses that
-                    original background, never a previous Gen-Wal output.
-                </p>
+    <main id="main">
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-copy">
+                <p class="kicker">A little Linux desktop experiment</p>
+                <h1 id="hero-title">
+                    <span>See your list of things</span>
+                    <span>on something you see</span>
+                    <span><em>every day.</em></span>
+                </h1>
+                <div class="hero-text">
+                    <p class="lede">Your desktop wallpaper.</p>
+                    <p class="hero-sentence">Gen-Wal puts goals, reminders and things you want to remember right on your Linux desktop.</p>
+                </div>
+                <a class="install-link text-link" href="#install">Install Gen-Wal <span aria-hidden="true">→</span></a>
             </div>
-            <script>
-                const steps = ["Content Sources", "Background", "Composition", "Catalog (wp_… ID)", "Desktop Backend"];
-                document.getElementById('pipeline').innerHTML = steps.map((step, i) => {
-                    const last = i === steps.length - 1;
-                    const box = last
-                        ? `<div class="bg-neutral-800 border-2 border-neutral-600 px-6 py-4 rounded-lg w-full lg:w-48 text-center text-white shadow-lg my-2 lg:my-0 flex-shrink-0">${step}</div>`
-                        : `<div class="bg-card border border-neutral-800 px-6 py-4 rounded-lg w-full lg:w-48 text-center shadow-lg my-2 lg:my-0 flex-shrink-0">${step}</div>`;
-                    const arrow = last ? "" : `<div class="text-neutral-700 py-2 lg:py-0 lg:px-4 hidden lg:block flex-shrink-0">→</div><div class="text-neutral-700 py-2 lg:hidden text-center flex-shrink-0">↓</div>`;
-                    return box + arrow;
-                }).join('');
-            </script>
+            <figure class="hero-visual">
+                <div class="frame">
+                    <img src="examples/showcase/valley.jpg"
+                        alt="A Gen-Wal wallpaper: this quarter's goals over a mountain valley at golden hour."
+                        width="1920" height="1080">
+                </div>
+                <figcaption><span>editorial</span><span>1920 × 1080</span></figcaption>
+            </figure>
         </section>
 
-        <!-- Desktop Support -->
-        <section class="pb-16 md:pb-24 w-full">
-            <h2 class="text-3xl md:text-4xl font-bold mb-12 font-orbitron text-center text-neutral-300">
-                Desktop Support
-            </h2>
-            <div class="grid gap-6 md:grid-cols-3 text-left max-w-6xl mx-auto px-4">
-                <div class="p-8 rounded-2xl border border-neutral-800 bg-card shadow-lg">
-                    <h3 class="text-2xl font-bold text-blue-400 mb-2 font-orbitron">KDE Plasma</h3>
-                    <p class="text-sm text-emerald-500 font-mono mb-4">Supported</p>
-                    <p class="text-gray-400 font-light leading-relaxed">Plasma's DBus wallpaper API, per-display
-                        wallpapers, and restoration of the original wallpaper plugin with its parameters.</p>
-                </div>
-                <div class="p-8 rounded-2xl border border-neutral-800 bg-card shadow-lg">
-                    <h3 class="text-2xl font-bold text-orange-400 mb-2 font-orbitron">GNOME</h3>
-                    <p class="text-sm text-emerald-500 font-mono mb-4">Supported</p>
-                    <p class="text-gray-400 font-light leading-relaxed">gsettings background integration with
-                        snapshot and restore. GNOME wallpapers are global, so per-display selection is reported as
-                        unsupported.</p>
-                </div>
-                <div class="p-8 rounded-2xl border border-neutral-800 bg-card shadow-lg">
-                    <h3 class="text-2xl font-bold text-neutral-400 mb-2 font-orbitron">Other desktops</h3>
-                    <p class="text-sm text-neutral-500 font-mono mb-4">Not supported yet</p>
-                    <p class="text-gray-400 font-light leading-relaxed">Generation and preview still work. Applying
-                        returns a clear <code class="text-neutral-300">unsupported_desktop</code> error and changes
-                        nothing.</p>
-                </div>
+        <section id="what" class="capabilities shell" aria-labelledby="what-title">
+            <figure class="collage">
+                <img class="wide" src="examples/showcase/jetty.jpg"
+                    alt="Minimal preset wallpaper: today's reminders beside a jetty in fog." width="2560" height="1440" loading="lazy">
+                <img class="tall" src="examples/showcase/dunes-portrait.jpg"
+                    alt="Photography preset wallpaper: a quote over desert dunes at dusk." width="1200" height="1500" loading="lazy">
+                <figcaption>minimal · photography</figcaption>
+            </figure>
+
+            <div>
+                <p class="kicker" id="what-title">What it supports</p>
+                <ul class="groups">
+                    <li class="group">
+                        <span class="num">01</span>
+                        <h3>Content</h3>
+                        <p>Goals, reminders, intentions, quotes and custom items, kept in local JSON.</p>
+                        <div class="detail detail-code" aria-hidden="true">{ <b>"type"</b>: "goal", <b>"text"</b>: "Call home" }</div>
+                    </li>
+                    <li class="group">
+                        <span class="num">02</span>
+                        <h3>Backgrounds &amp; composition</h3>
+                        <p>Your current wallpaper, a local image, procedural patterns or an image provider. Five composition presets.</p>
+                        <div class="detail swatches">
+                            <img src="examples/showcase/thumbs/jetty.jpg" alt="Minimal preset" title="minimal" width="480" height="270" loading="lazy">
+                            <img src="examples/showcase/thumbs/valley.jpg" alt="Editorial preset" title="editorial" width="480" height="270" loading="lazy">
+                            <img src="examples/showcase/thumbs/ridges.jpg" alt="Artistic preset" title="artistic" width="480" height="270" loading="lazy">
+                            <img src="examples/showcase/thumbs/mistfield.jpg" alt="Futuristic preset" title="futuristic" width="480" height="270" loading="lazy">
+                            <img src="examples/showcase/thumbs/dunes.jpg" alt="Photography preset" title="photography" width="480" height="270" loading="lazy">
+                        </div>
+                    </li>
+                    <li class="group">
+                        <span class="num">03</span>
+                        <h3>Desktop</h3>
+                        <p>KDE Plasma and GNOME. It applies only what the desktop supports, and restores the original.</p>
+                        <div class="detail pair" aria-hidden="true">apply <i></i> restore</div>
+                    </li>
+                    <li class="group">
+                        <span class="num">04</span>
+                        <h3>Automation</h3>
+                        <p>A daily schedule, and background-only refresh when the wallpaper changes.</p>
+                        <div class="detail timeline" aria-hidden="true">
+                            <span style="left: 26%">06:30</span>
+                            <span style="left: 68%">refresh</span>
+                        </div>
+                    </li>
+                </ul>
             </div>
         </section>
 
-        <!-- CLI & MCP -->
-        <section class="pb-16 md:pb-24 max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-2 gap-8 w-full text-left">
-            <div class="flex flex-col">
-                <h2 class="text-3xl font-bold mb-8 font-orbitron text-neutral-300">CLI</h2>
-                <div class="bg-card border border-neutral-800 rounded-xl p-8 font-mono text-sm sm:text-base space-y-5 text-neutral-400 shadow-xl overflow-x-auto h-full">
-                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal content add "Ship the release" --type goal</code></div>
-                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal preview --preset editorial</code></div>
-                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal composition set position.horizontal right</code></div>
-                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal run</code></div>
-                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal refresh wp_3f2a9c1d8e7b6a50</code></div>
-                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal auto-compose enable --mode background_only</code></div>
-                    <div class="flex items-center gap-4"><span class="text-neutral-600 select-none">$</span><code class="text-neutral-300">genwal unset</code></div>
+        <section id="mcp" class="agents" aria-labelledby="mcp-title">
+            <div class="agents-grid shell">
+                <div class="agents-intro">
+                    <p class="kicker">MCP &amp; CLI</p>
+                    <h2 id="mcp-title">Agents can<br>use it too.</h2>
+                    <p>An optional MCP server lets agents manage content, create and preview wallpapers, apply and restore them, change composition and refresh wallpapers.</p>
+                    <div class="clients" aria-label="Compatible clients">
+                        <span>OpenCode</span>
+                        <span>Claude Code</span>
+                        <span>stdio MCP clients</span>
+                    </div>
                 </div>
-            </div>
 
-            <div class="flex flex-col">
-                <h2 class="text-3xl font-bold mb-8 font-orbitron text-neutral-300">MCP for AI Agents</h2>
-                <div class="p-8 rounded-xl border border-neutral-800 bg-card shadow-lg h-full">
-                    <p class="text-neutral-400 font-light leading-relaxed text-lg mb-4">
-                        <code class="text-neutral-300">genwal mcp</code> runs an optional local stdio server with
-                        20 tools. No network listener, no shell access, and API keys are never returned.
-                    </p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-neutral-500 mb-6">
-                        <span>create_wallpaper</span><span>get_content</span>
-                        <span>preview_wallpaper</span><span>list_content</span>
-                        <span>set_wallpaper</span><span>add_content</span>
-                        <span>unset_wallpaper</span><span>update_content</span>
-                        <span>get_wallpaper</span><span>remove_content</span>
-                        <span>refresh_wallpaper</span><span>set_content_done</span>
-                        <span>compose_current_wallpaper</span><span>list_content_sources</span>
-                        <span>get_current_background</span><span></span>
-                        <span>get_display_info</span><span></span>
-                        <span>list_presets</span><span></span>
-                        <span>get_wallpaper_preferences</span><span></span>
-                        <span>set_wallpaper_preferences</span><span></span>
-                        <span>reset_wallpaper_preferences</span><span></span>
+                <div class="term">
+                    <div class="term-bar">
+                        <span>opencode.json</span>
+                        <button class="copy-btn" type="button" data-copy="opencode-config">Copy</button>
                     </div>
-                    <div class="bg-neutral-900 border border-neutral-800 rounded-lg p-4 font-mono text-xs sm:text-sm text-neutral-300 overflow-x-auto whitespace-pre">curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
-claude mcp add gen-wal -- genwal mcp</div>
-                    <p class="text-neutral-500 font-light mt-4">
-                        <a href="documentation.html?doc=MCP" class="text-accent hover:underline">MCP documentation →</a>
-                    </p>
+                    <pre id="opencode-config">{
+  <span class="k">"mcp"</span>: {
+    <span class="k">"genwal"</span>: {
+      <span class="k">"type"</span>: "local",
+      <span class="k">"command"</span>: ["genwal", "mcp"],
+      <span class="k">"enabled"</span>: true
+    }
+  }
+}</pre>
+                    <div class="term-bar">
+                        <span>Claude Code</span>
+                        <button class="copy-btn" type="button" data-copy="claude-config">Copy</button>
+                    </div>
+                    <pre id="claude-config">claude mcp add gen-wal -- genwal mcp</pre>
                 </div>
-            </div>
-        </section>
 
-        <!-- Background providers -->
-        <section class="pt-4 pb-16 md:pb-24 w-full">
-            <h2 class="text-3xl md:text-4xl font-bold mb-4 font-orbitron text-center text-neutral-300">
-                Procedural Backgrounds
-            </h2>
-            <p class="text-center text-neutral-500 max-w-2xl mx-auto mb-12 font-light text-lg">
-                Built-in local image providers. Add your own by dropping a Python file into
-                <code class="text-neutral-300">~/.local/share/genwal/providers/images/</code>.
-            </p>
-            <div id="examples-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 max-w-7xl mx-auto px-4 w-full"></div>
-            <script>
-                const providers = ["mesh", "flow", "voronoi", "reaction", "waves", "aurora", "gradient", "noise", "ribbons"];
-                document.getElementById('examples-grid').innerHTML = providers.map(p => `
-                    <div class="flex flex-col gap-3 group">
-                        <img src="images/carousel/${p}.jpg" alt="${p}" loading="lazy" class="w-full aspect-[16/10] object-cover rounded-xl border border-neutral-800 shadow-lg group-hover:border-neutral-600 transition-colors">
-                        <span class="text-xs text-neutral-500 font-mono text-center uppercase tracking-widest">${p}</span>
+                <div class="cli">
+                    <div class="term">
+                        <div class="term-bar">
+                            <span>terminal</span>
+                            <button class="copy-btn" type="button" data-copy="cli-sample">Copy</button>
+                        </div>
+                        <pre id="cli-sample"><span>genwal content add "Call home" --type reminder</span><span>genwal preview --preset editorial</span><span>genwal run</span><span>genwal mcp</span></pre>
                     </div>
-                `).join('');
-            </script>
-        </section>
+                    <p class="cli-foot"><a class="text-link" href="documentation.html?doc=CONFIGURATION">CLI reference</a>
+                        &nbsp;·&nbsp; <a class="text-link" href="documentation.html?doc=MCP">MCP documentation</a></p>
+                </div>
 
-        <!-- Themes -->
-        <section class="pt-4 pb-16 md:pb-24">
-            <h2 class="text-3xl md:text-4xl font-bold mb-6 font-orbitron text-center text-neutral-300">
-                Themes
-            </h2>
-            <p class="text-center text-neutral-500 max-w-lg mx-auto mb-16 font-light text-lg">
-                Markdown files that set palette, layout and style hints. <a href="gallery.html"
-                    class="text-accent font-normal hover:text-white transition-colors underline decoration-dashed underline-offset-4">Browse
-                    the gallery</a> for ready-made themes and configs.
-            </p>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
-                <div class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
-                    <div class="absolute inset-0 bg-gradient-to-br from-stone-800 to-stone-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500"></div>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center pt-12">
-                        <h3 class="text-2xl font-serif text-stone-300 mb-3">Stoic</h3>
-                        <p class="text-base text-stone-500 italic leading-relaxed">"What stands in the way becomes the way."</p>
+                <details class="catalog">
+                    <summary>
+                        <span class="count">MCP · <b data-tool-count>20</b> tools</span>
+                        <span class="explore">Explore available tools</span>
+                    </summary>
+                    <div class="tool-groups">
+                        <div>
+                            <h3>Wallpaper management</h3>
+                            <dl>
+                                <dt>get_wallpaper</dt><dd>Get a cataloged wallpaper, or the current status.</dd>
+                                <dt>create_wallpaper</dt><dd>Create and catalog a wallpaper without applying it.</dd>
+                                <dt>preview_wallpaper</dt><dd>Preview an existing or new wallpaper.</dd>
+                                <dt>set_wallpaper</dt><dd>Apply a cataloged wallpaper.</dd>
+                                <dt>unset_wallpaper</dt><dd>Restore the original desktop wallpaper.</dd>
+                            </dl>
+                        </div>
+                        <div>
+                            <h3>Content management</h3>
+                            <dl>
+                                <dt>list_content</dt><dd>List local content items.</dd>
+                                <dt>get_content</dt><dd>Get one item, or the resolved content.</dd>
+                                <dt>add_content</dt><dd>Add an item.</dd>
+                                <dt>update_content</dt><dd>Update text, type or done state.</dd>
+                                <dt>remove_content</dt><dd>Remove an item.</dd>
+                                <dt>set_content_done</dt><dd>Mark an item done or active.</dd>
+                                <dt>list_content_sources</dt><dd>List content sources and providers.</dd>
+                            </dl>
+                        </div>
+                        <div>
+                            <h3>Preferences and composition</h3>
+                            <dl>
+                                <dt>get_wallpaper_preferences</dt><dd>Read composition and wallpaper preferences.</dd>
+                                <dt>set_wallpaper_preferences</dt><dd>Validate and save preferences.</dd>
+                                <dt>reset_wallpaper_preferences</dt><dd>Reset composition to preset defaults.</dd>
+                                <dt>list_presets</dt><dd>List composition presets.</dd>
+                            </dl>
+                        </div>
+                        <div>
+                            <h3>Desktop information and refresh</h3>
+                            <dl>
+                                <dt>get_display_info</dt><dd>List displays and backend capabilities.</dd>
+                                <dt>get_current_background</dt><dd>Inspect the active desktop background.</dd>
+                                <dt>compose_current_wallpaper</dt><dd>Compose content over the current or a saved background.</dd>
+                                <dt>refresh_wallpaper</dt><dd>Refresh a wallpaper over a new background.</dd>
+                            </dl>
+                        </div>
                     </div>
-                </div>
-                <div class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
-                    <div class="absolute inset-0 bg-gradient-to-br from-zinc-800 to-zinc-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500"></div>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center pt-12">
-                        <h3 class="text-2xl font-light tracking-widest uppercase text-zinc-300 mb-3">Zen</h3>
-                        <p class="text-base text-zinc-500 leading-relaxed italic">"Form is emptiness, emptiness is form."</p>
-                    </div>
-                </div>
-                <div class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-neutral-800 bg-neutral-900">
-                    <div class="absolute inset-0 bg-gradient-to-br from-blue-900 to-zinc-950 opacity-80 group-hover:opacity-100 transition-opacity duration-500"></div>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center pt-12">
-                        <h3 class="text-2xl font-bold uppercase text-blue-400 mb-3 tracking-widest">Deep Work</h3>
-                        <p class="text-base text-blue-600 font-bold leading-relaxed">"Focus is the new IQ."</p>
-                    </div>
-                </div>
-                <a href="gallery.html"
-                    class="group relative aspect-[16/9] rounded-xl overflow-hidden border border-dashed border-neutral-700 bg-neutral-900/50 hover:border-neutral-500 transition-colors cursor-pointer block">
-                    <div class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
-                        <h3 class="text-xl font-bold text-neutral-400 mb-2 group-hover:text-white transition-colors">Browse Gallery</h3>
-                        <p class="text-sm text-neutral-600 font-mono leading-relaxed group-hover:text-neutral-500 transition-colors">
-                            Ready-made themes and configs.</p>
-                    </div>
-                </a>
+                </details>
             </div>
         </section>
 
-        <!-- Ideas -->
-        <section class="mt-8 mb-24 space-y-8">
-            <h2 class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 font-orbitron inline-block">
-                Ideas Being Explored
-            </h2>
-            <p class="text-muted max-w-2xl mx-auto text-lg font-light">
-                Not implemented yet. Let me know if you find these interesting.
-            </p>
-            <div class="grid gap-6 sm:grid-cols-3 text-left max-w-6xl mx-auto">
-                <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-accent/40 transition-colors">
-                    <h3 class="text-2xl font-semibold mb-3 text-blue-400">🕒 Focus Window</h3>
-                    <p class="text-base text-gray-400">Switch to a different composition during a daily deep-work period.</p>
+        <section id="install" aria-labelledby="install-title">
+            <div class="closing shell">
+                <div>
+                    <p class="kicker" id="install-title">A little experiment</p>
+                    <p class="note">Gen-Wal is an experiment I'm building for myself. I wanted to keep the things that matter <em>visible</em>, rather than tucked away in another app.</p>
                 </div>
-                <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-orange-500/40 transition-colors">
-                    <h3 class="text-2xl font-semibold mb-3 text-orange-400">🔌 External Content</h3>
-                    <p class="text-base text-gray-400">Content sources for task and notes tools, starting with Todoist.</p>
-                </div>
-                <div class="p-8 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:border-pink-500/40 transition-colors">
-                    <h3 class="text-2xl font-semibold mb-3 text-pink-400">🌊 Temporal Shifting</h3>
-                    <p class="text-base text-gray-400">Shift from morning focus tones to evening wind-down aesthetics.</p>
+                <div>
+                    <div class="install-command">
+                        <code id="install-command">curl -fsSL https://gen-wal.carboralabs.com/install | bash</code>
+                        <button class="copy-btn" type="button" data-copy="install-command">Copy</button>
+                    </div>
+                    <div class="closing-links">
+                        <a class="text-link" href="https://github.com/nicemit/gen-wal">GitHub</a>
+                        <a class="text-link" href="documentation.html">Documentation</a>
+                    </div>
                 </div>
             </div>
-            <p class="mt-12 mb-4 text-base md:text-lg text-gray-400">
-                Have an idea? <a href="https://github.com/nicemit/gen-wal/issues" target="_blank"
-                    class="text-accent hover:underline decoration-dashed underline-offset-4">Open an issue</a>.
-            </p>
+            <div class="horizon" aria-hidden="true">
+                <img src="examples/showcase/mistfield.jpg" alt="" width="3440" height="1440" loading="lazy">
+            </div>
         </section>
+    </main>
 
-        <div class="text-center mb-16">
-            <p class="text-sm text-gray-400 flex items-center justify-center gap-2">
-                <span class="opacity-50">If this resonates,</span>
-                <a href="https://github.com/nicemit/gen-wal" target="_blank"
-                    class="text-white hover:text-accent font-medium underline decoration-dashed underline-offset-4 transition-colors">star
-                    on GitHub</a>.
-            </p>
-        </div>
+    <footer class="site-footer">
+        <span>Gen-Wal</span>
+        <span>Made for my own desktop</span>
+    </footer>
 
-        <footer class="pb-12 pt-12 text-center">
-            <div class="flex flex-col items-center gap-6">
-                <p class="text-neutral-600 font-mono text-sm max-w-md mx-auto">
-                    Open Source. <span class="text-neutral-500">MIT License.</span><br>
-                    Environment over willpower.
-                </p>
-                <div class="flex gap-6 text-sm text-neutral-500 font-mono">
-                    <a href="documentation.html" class="hover:text-white transition-colors">Docs</a>
-                    <span class="text-neutral-800">/</span>
-                    <a href="gallery.html" class="hover:text-white transition-colors">Gallery</a>
-                    <span class="text-neutral-800">/</span>
-                    <a href="https://github.com/nicemit/gen-wal" target="_blank" class="hover:text-white transition-colors">GitHub</a>
-                    <span class="text-neutral-800">/</span>
-                    <a href="https://github.com/nicemit/gen-wal/issues" target="_blank" class="hover:text-white transition-colors">Issues</a>
-                </div>
-            </div>
-        </footer>
-    </div>
-
-    <div id="toast"
-        class="toast fixed z-50 flex items-center gap-2 rounded-lg border border-neutral-800 bg-card px-6 py-3 font-mono text-accent shadow-xl">
-        <span>Command Copied!</span>
-        <span class="text-xl">📋</span>
-    </div>
+    <p class="sr-only" id="copy-status" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);"></p>
 
     <script>
-        function copyCommand() {
-            const command = document.getElementById("install-command").textContent.trim();
+        const header = document.querySelector(".site-header");
+        const menuButton = document.querySelector(".menu-toggle");
+        const navLinks = document.getElementById("nav-links");
+        const sectionLinks = [...navLinks.querySelectorAll('a[href^="#"]')];
+        const sections = sectionLinks.map((link) => document.querySelector(link.getAttribute("href")));
 
-            const showToast = () => {
-                const toast = document.getElementById("toast");
-                toast.classList.add("show");
-                setTimeout(() => { toast.classList.remove("show"); }, 3000);
+        const onScroll = () => {
+            header.classList.toggle("is-scrolled", window.scrollY > 8);
+            sectionLinks.forEach((link, i) => {
+                const rect = sections[i].getBoundingClientRect();
+                const active = rect.top <= 140 && rect.bottom > 140;
+                if (active) link.setAttribute("aria-current", "true");
+                else link.removeAttribute("aria-current");
+            });
+        };
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+
+        menuButton.addEventListener("click", () => {
+            const open = navLinks.classList.toggle("open");
+            menuButton.setAttribute("aria-expanded", String(open));
+        });
+
+        navLinks.addEventListener("click", (event) => {
+            if (event.target.closest("a")) {
+                navLinks.classList.remove("open");
+                menuButton.setAttribute("aria-expanded", "false");
+            }
+        });
+
+        document.querySelectorAll("[data-tool-count]").forEach((el) => {
+            el.textContent = document.querySelectorAll(".tool-groups dt").length;
+        });
+
+        const status = document.getElementById("copy-status");
+
+        function markCopied(button) {
+            button.textContent = "Copied";
+            button.classList.add("is-copied");
+            status.textContent = "Copied to clipboard";
+            setTimeout(() => {
+                button.textContent = "Copy";
+                button.classList.remove("is-copied");
+                status.textContent = "";
+            }, 1600);
+        }
+
+        function copyText(text, button) {
+            const fallback = () => {
+                const area = document.createElement("textarea");
+                area.value = text;
+                area.setAttribute("readonly", "");
+                area.style.position = "fixed";
+                area.style.left = "-9999px";
+                document.body.appendChild(area);
+                area.select();
+                try { if (document.execCommand("copy")) markCopied(button); }
+                finally { document.body.removeChild(area); }
             };
-
-            const fallbackCopy = (text) => {
-                const textArea = document.createElement("textarea");
-                textArea.value = text;
-                textArea.style.position = "fixed";
-                textArea.style.left = "-9999px";
-                textArea.style.top = "0";
-                document.body.appendChild(textArea);
-                textArea.focus();
-                textArea.select();
-                try {
-                    if (document.execCommand('copy')) showToast();
-                } catch (err) {
-                    console.error('Fallback copy error:', err);
-                }
-                document.body.removeChild(textArea);
-            };
-
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(command).then(showToast).catch(() => fallbackCopy(command));
+                navigator.clipboard.writeText(text).then(() => markCopied(button)).catch(fallback);
             } else {
-                fallbackCopy(command);
+                fallback();
             }
         }
+
+        document.querySelectorAll("[data-copy]").forEach((button) => {
+            button.addEventListener("click", () => {
+                const target = document.getElementById(button.getAttribute("data-copy"));
+                if (!target) return;
+                const lines = target.querySelectorAll(":scope > span:not(.k)");
+                const text = target.id === "cli-sample"
+                    ? [...lines].map((line) => line.textContent).join("\n")
+                    : target.textContent.trim();
+                copyText(text, button);
+            });
+        });
     </script>
 </body>
 

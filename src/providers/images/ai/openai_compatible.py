@@ -3,6 +3,12 @@ import requests
 from io import BytesIO
 from PIL import Image
 
+LABEL = "OpenAI-compatible server"
+AUTH = "optional"
+SUMMARY = "any local or hosted server with an OpenAI-style images API (set base_url)"
+IMAGE_MODEL_KEY = "model"
+DEFAULT_SETTINGS = {"base_url": "http://localhost:1234/v1"}
+
 def generate_image(prompt: str, seed: int, config: dict, width: int, height: int):
     base_url = config.get("base_url", "http://localhost:1234/v1")
     model = config.get("model", "local-model")

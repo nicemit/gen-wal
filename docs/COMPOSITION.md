@@ -1,10 +1,10 @@
 # Composition Engine
 
-Gen-Wal's composition engine is a Pillow-based visual rendering engine. It turns a
-`ContentDocument` plus `CompositionPreferences` into a designed wallpaper:
+Gen-Wal's composition engine is a Pillow-based renderer. It turns a
+`ContentDocument` plus `CompositionPreferences` into a wallpaper:
 each item is laid out and styled individually, typography scales with the
 display, text wraps and truncates safely, and automatic contrast handling keeps
-copy readable over dark, light, busy, or photographic backgrounds.
+text readable over dark, light, busy, or photographic backgrounds.
 
 The engine is independent of image-generation providers. Any background image
 (procedural or AI) is treated as input; **all text is rendered locally by the

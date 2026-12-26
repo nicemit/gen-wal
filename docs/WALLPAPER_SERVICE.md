@@ -1,12 +1,12 @@
 # Wallpaper Service and Desktop Backends
 
 Wallpaper generation, cataloging, application and restoration live in
-application services shared by the CLI and the MCP server, behind a
-general-purpose desktop backend boundary. Each desktop integration is a backend
-implementing the same interface and declaring its own capabilities; KDE Plasma
-and GNOME backends are included. The same services provide the wallpaper
-catalog, background-source resolution, current-background composition,
-background-only refresh and scheduled auto-composition.
+application services shared by the CLI and the MCP server, behind a desktop
+backend boundary. Each desktop integration is a backend implementing the same
+interface and declaring its own capabilities; KDE Plasma and GNOME backends
+are included. The same services provide the wallpaper catalog,
+background-source resolution, current-background composition, background-only
+refresh and scheduled auto-composition.
 
 ## Layers
 
@@ -199,6 +199,11 @@ Existing configs do not need changes.
   refresh through `WallpaperService.refresh_wallpaper()`. Saves a new catalog ID
   and never applies. Structured JSON errors are returned with `--json`; errors
   exit non-zero.
+- `genwal compose [--from WALLPAPER_ID] [--display SELECTOR] [--json]` — saved
+  content over the current original background, or with `--from` over a
+  catalog wallpaper's exact background and visual settings, through
+  `WallpaperService.compose_current_wallpaper()`. Saves a new catalog ID and
+  never applies.
 
 ## Content and composition integration
 
@@ -256,10 +261,22 @@ mutating them. Supported kinds:
 
 | Kind | Description |
 | :--- | :--- |
-| `generated` | Procedural background from configured providers (default). |
+| `generated` | Background from the configured image provider (default). With `prompt` (plus optional `style`, `backend`, `model`), an AI image of that scene. |
 | `image_provider` | Explicit image provider name (for example `mesh`). |
 | `user_file` | Explicit local image file path. Read-only; never modified. |
 | `current_desktop` | The active desktop background, resolved from the backend snapshot and composed as the background. |
+
+Catalog metadata records what produced the background: `background.provider`
+is the provider that actually made the image (`requested_provider` is added
+when a fallback happened), and `background.generation` holds the AI backend,
+model, expanded prompt, seed, request size, cache status and any limitations
+or fallback reason. The prompt is built only from the description, style,
+canvas size and text placement, never from the content. For photographic
+`user_file` and `current_desktop` backgrounds without explicit horizontal
+positioning, `background.placement` records the side chosen by the
+background analysis in `src/composition/analysis.py`. Backgrounds are
+cover-fitted to the canvas, and on design version 2 the contrast veil is a
+feathered local darkening behind the text block rather than a full-image wash.
 
 Validation accepts local JPEG, PNG, or WEBP images up to 50 MiB and 50
 megapixels; remote URLs and other formats are rejected with structured errors.
@@ -316,6 +333,28 @@ background and saves a new catalog ID without applying it. If the active
 wallpaper is a Gen-Wal output, the stored original background is used, so
 repeated composition never stacks over Gen-Wal output. If the desktop was
 changed externally, the new wallpaper becomes the new original source.
+
+`compose_current_wallpaper(source_wallpaper_id=...)` uses a catalog entry as
+the template instead of the desktop. The entry's content plan supplies the
+composition preferences, preset, resolution and render context (seed, palette
+snapshot, style providers); its display and original-background metadata are
+copied. Content is resolved again: saved content through the template's
+composition sources (seeded with the template seed), or the transient
+override, which never writes the content store. Unchanged content replays the
+saved layout; changed content keeps only the resolved tone and colors and is
+laid out afresh. `preset`, `preferences`, `resolution` and `display` are
+rejected with a template.
+
+The background is never fetched or regenerated. Every catalog entry records
+`background_snapshot`: `{"kind": "file", "path", "sha256"}` for local file
+backgrounds, or `{"kind": "image", "file": "background.png", "sha256", ...}`
+with the exact pre-composition image stored losslessly for procedural and
+image-provider backgrounds. A missing or modified background raises
+`source_background_changed`; older procedural entries without a snapshot raise
+`source_background_unavailable`. Older file-backed entries are verified
+against their stored source fingerprint. The result is a new entry with
+`revision_of` and `revision` metadata, and cleanup protects the `revision_of`
+lineage like `refresh_of`.
 
 `unset()` / `restore_original_background()` restore only while Gen-Wal's
 tracked wallpaper is still active; the original plugin identity and full

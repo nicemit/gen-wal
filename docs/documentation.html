@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gen-Wal Docs</title>
-    <meta name="description" content="Gen-Wal documentation: configuration, content, composition, desktop backends, automation, MCP and AI backgrounds.">
+    <meta name="description" content="Documentation for installing, configuring and developing Gen-Wal.">
     <link rel="canonical" href="https://gen-wal.carboralabs.com/documentation.html">
     <link rel="icon" type="image/svg+xml" href="logo.svg?v=1">
 
@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Orbitron:wght@400;700;900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Source+Sans+3:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
         rel="stylesheet">
 
     <!-- Tailwind -->
@@ -23,16 +23,16 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['Courier New', 'Courier', 'monospace'],
-                        orbitron: ['Orbitron', 'sans-serif'],
+                        sans: ['Source Sans 3', 'sans-serif'],
+                        serif: ['Fraunces', 'Georgia', 'serif'],
+                        mono: ['IBM Plex Mono', 'monospace'],
                     },
                     colors: {
-                        bg: '#0a0a0a',
-                        card: '#171717',
-                        accent: '#3b82f6',
-                        text: '#e5e5e5',
-                        muted: '#888888',
+                        bg: '#06080e',
+                        card: '#0b1018',
+                        accent: '#9aaccf',
+                        text: '#f4f0e8',
+                        muted: '#a4adbb',
                     }
                 }
             }
@@ -41,21 +41,22 @@
     <!-- Tailwind Typography Plugin Simulation (Custom Styles) -->
     <style>
         body {
-            background-color: #0a0a0a;
-            color: #e5e5e5;
+            background-color: #06080e;
+            color: #f4f0e8;
+            font-family: "Source Sans 3", system-ui, sans-serif;
         }
 
         .prose h1 {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 2.5rem;
-            font-weight: 700;
+            font-family: Fraunces, Georgia, serif;
+            font-size: 2.25rem;
+            font-weight: 600;
             margin-bottom: 1.5rem;
             color: white;
         }
 
         .prose h2 {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 1.75rem;
+            font-family: Fraunces, Georgia, serif;
+            font-size: 1.5rem;
             font-weight: 600;
             margin-top: 3rem;
             margin-bottom: 1rem;
@@ -83,7 +84,7 @@
             padding: 0.2rem 0.4rem;
             border-radius: 0.25rem;
             font-family: monospace;
-            color: #60a5fa;
+            color: #c5d0de;
             font-size: 0.9em;
         }
 
@@ -120,7 +121,7 @@
         }
 
         .prose blockquote {
-            border-left: 3px solid #3b82f6;
+            border-left: 3px solid #5c6d82;
             padding-left: 1rem;
             margin-bottom: 1.5rem;
             color: #a3a3a3;
@@ -139,7 +140,7 @@
 
         .doc-tab.active {
             color: white;
-            border-color: #3b82f6;
+            border-color: #8aa0b8;
         }
 
         .prose table {
@@ -162,13 +163,13 @@
         }
 
         a {
-            color: #3b82f6;
+            color: #b7c4d4;
             text-decoration: none;
             transition: color 0.2s;
         }
 
         a:hover {
-            color: #60a5fa;
+            color: #e6e8ee;
         }
     </style>
     <!-- Marked.js for Markdown Rendering -->
@@ -183,7 +184,7 @@
             <img src="images/logo.png?v=8" alt="Logo"
                 class="w-8 h-8 opacity-80 group-hover:opacity-100 transition-opacity">
             <span
-                class="font-orbitron font-bold text-lg text-white group-hover:text-accent transition-colors">Gen-Wal</span>
+                class="font-serif text-xl text-white group-hover:text-accent transition-colors">Gen-Wal</span>
         </a>
         <div class="flex gap-6 text-sm">
             <a href="gallery.html" class="text-muted hover:text-white transition-colors">Gallery</a>
@@ -302,7 +303,7 @@
     </script>
 
     <footer class="text-center py-12 border-t border-neutral-900 mx-auto max-w-4xl text-neutral-600">
-        <p>Gen-Wal &mdash; Open Source, MIT License</p>
+        <p>Gen-Wal</p>
     </footer>
 
 </body>

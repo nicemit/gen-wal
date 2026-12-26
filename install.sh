@@ -40,17 +40,19 @@ Options:
   --version VERSION   Install a specific release, e.g. 2.0.0 (default: latest stable)
   --mcp               Also install MCP support for AI agents (OpenCode, Claude Code, ...)
   --no-mcp            Do not install MCP support
+  --provider NAME     Image provider: openrouter (default), pollinations or local
   --schedule HH:MM    Daily refresh time (default 06:30, or the current schedule)
   --yes, --non-interactive
-                      Never prompt; use options, environment variables and defaults
+                      Never prompt; use options and defaults
   --source DIR        Development: install in place from a local checkout
   -h, --help          Show this help
 
-Environment variables (same meaning as the options):
+Installer variables (same meaning as the options):
   GENWAL_VERSION, GENWAL_MCP=1|0, GENWAL_SCHEDULE=HH:MM, GENWAL_NONINTERACTIVE=1
-  OPENROUTER_API_KEY  Enable optional AI quotes and images with this key
 
-Gen-Wal works fully without an API key. Enable AI later with: genwal ai enable --key <key>
+API keys are never read from options or environment variables. The interactive
+installer asks for the selected provider's key without echoing it; otherwise add
+it later with: genwal ai key set --provider openrouter
 EOF
 }
 
@@ -59,6 +61,7 @@ VERSION="${GENWAL_VERSION:-}"
 MCP_CHOICE="${GENWAL_MCP:-}"
 SCHEDULE="${GENWAL_SCHEDULE:-}"
 NONINTERACTIVE="${GENWAL_NONINTERACTIVE:-0}"
+PROVIDER_CHOICE=""
 SOURCE_DIR=""
 
 while [ "$#" -gt 0 ]; do
@@ -69,6 +72,10 @@ while [ "$#" -gt 0 ]; do
         --version=*) VERSION="${1#*=}"; shift ;;
         --mcp) MCP_CHOICE=1; shift ;;
         --no-mcp) MCP_CHOICE=0; shift ;;
+        --provider)
+            [ "$#" -ge 2 ] || die "--provider needs a value: openrouter, pollinations or local"
+            PROVIDER_CHOICE="$2"; shift 2 ;;
+        --provider=*) PROVIDER_CHOICE="${1#*=}"; shift ;;
         --schedule)
             [ "$#" -ge 2 ] || die "--schedule needs a value, e.g. --schedule 06:30"
             SCHEDULE="$2"; shift 2 ;;
@@ -92,6 +99,10 @@ case "$NONINTERACTIVE" in
     1|true|yes) NONINTERACTIVE=1 ;;
     *) NONINTERACTIVE=0 ;;
 esac
+case "$PROVIDER_CHOICE" in
+    ""|openrouter|pollinations|local) ;;
+    *) die "Unknown image provider '$PROVIDER_CHOICE'; use openrouter, pollinations or local" ;;
+esac
 
 # Prompts need a terminal; without one the installer runs non-interactively.
 if [ "$NONINTERACTIVE" -eq 0 ] && ! { : </dev/tty; } 2>/dev/null; then
@@ -99,18 +110,13 @@ if [ "$NONINTERACTIVE" -eq 0 ] && ! { : </dev/tty; } 2>/dev/null; then
 fi
 
 ask() {
-    # ask VAR "prompt" [-s]
+    # ask VAR "prompt"
     local __var="$1" __prompt="$2" __answer=""
     if [ "$NONINTERACTIVE" -eq 1 ]; then
         printf -v "$__var" '%s' ""
         return 0
     fi
-    if [ "${3:-}" = "-s" ]; then
-        read -r -s -p "$__prompt" __answer </dev/tty || true
-        echo "" >/dev/tty
-    else
-        read -r -p "$__prompt" __answer </dev/tty || true
-    fi
+    read -r -p "$__prompt" __answer </dev/tty || true
     printf -v "$__var" '%s' "$__answer"
 }
 
@@ -217,30 +223,15 @@ EXISTING_TIME=""
 if [ -f "$SYSTEMD_DIR/gen-wal.timer" ]; then
     EXISTING_TIME="$(sed -n 's/^OnCalendar=\*-\*-\* \([0-9][0-9]:[0-9][0-9]\):00$/\1/p' "$SYSTEMD_DIR/gen-wal.timer" | head -n 1)"
 fi
-DEFAULT_TIME="${EXISTING_TIME:-06:30}"
-RUN_AT="$SCHEDULE"
-if [ -z "$RUN_AT" ]; then
-    ask RUN_AT "When should Gen-Wal refresh your wallpaper each day? (HH:MM, default $DEFAULT_TIME): "
-    RUN_AT="${RUN_AT:-$DEFAULT_TIME}"
-fi
+RUN_AT="${SCHEDULE:-${EXISTING_TIME:-06:30}}"
 if [[ "$RUN_AT" =~ ^[0-9]:[0-9]{2}$ ]]; then
     RUN_AT="0$RUN_AT"
 fi
 [[ "$RUN_AT" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die "Invalid time '$RUN_AT'; use HH:MM, e.g. 06:30"
 
-AI_KEY="${OPENROUTER_API_KEY:-}"
-if [ ! -f "$CONFIG_DEST" ] && [ -z "$AI_KEY" ]; then
-    if [ "$NONINTERACTIVE" -eq 0 ]; then
-        echo ""
-        echo "Gen-Wal works fully without an API key (local generated backgrounds and bundled quotes)."
-        echo "Optionally, an OpenRouter key enables AI quotes and images: https://openrouter.ai/keys"
-    fi
-    ask AI_KEY "OpenRouter API key (press Enter to skip): " -s
-fi
-
 if [ -z "$MCP_CHOICE" ]; then
     MCP_ANSWER=""
-    ask MCP_ANSWER "Install MCP support for AI agents? (OpenCode, Claude Code, etc.) [y/N]: "
+    ask MCP_ANSWER "Install MCP support for AI agents such as OpenCode and Claude Code? [y/N] "
     case "$MCP_ANSWER" in
         y|Y|yes|YES|Yes) MCP_CHOICE=1 ;;
         *) MCP_CHOICE=0 ;;
@@ -274,18 +265,32 @@ fi
 CONFIG_WAS_CREATED=0
 if [ ! -f "$CONFIG_DEST" ]; then
     mkdir -p "$CONFIG_DIR"
-    cp "$PROJECT_DIR/config.example.json" "$CONFIG_DEST"
+    chmod 700 "$CONFIG_DIR"
+    install -m 600 "$PROJECT_DIR/config.example.json" "$CONFIG_DEST"
     CONFIG_WAS_CREATED=1
     log "Created configuration: $CONFIG_DEST"
 fi
-if [ -n "$AI_KEY" ]; then
-    log "Enabling AI quotes and images..."
-    printf '%s\n' "$AI_KEY" | "$PYTHON_EXEC" src/cli.py ai enable --key - \
-        || warn "Could not enable AI; Gen-Wal will use local images and quotes. Retry with: genwal ai enable --key <key>"
-fi
+chmod 700 "$CONFIG_DIR" 2>/dev/null || true
+chmod 600 "$CONFIG_DEST" 2>/dev/null || true
 if [ "$CONFIG_WAS_CREATED" -eq 1 ]; then
     "$PYTHON_EXEC" -c "from src.content import ContentService; ContentService().ensure_local_initialized()"
 fi
+
+# ---------------------------------------------------------------- image provider
+# A fresh config selects OpenRouter; upgrades keep the configured provider and
+# keys unless --provider is given. Keys are only read by Gen-Wal itself, from
+# the terminal without echo, and stored in the config file.
+if [ "$CONFIG_WAS_CREATED" -eq 1 ] || [ -n "$PROVIDER_CHOICE" ]; then
+    if [ "$NONINTERACTIVE" -eq 0 ]; then
+        echo ""
+        "$PYTHON_EXEC" src/cli.py ai configure ${PROVIDER_CHOICE:+--provider "$PROVIDER_CHOICE"} </dev/tty \
+            || warn "Image provider setup did not finish; run it later with: genwal ai configure"
+    elif [ -n "$PROVIDER_CHOICE" ]; then
+        "$PYTHON_EXEC" src/cli.py ai provider "$PROVIDER_CHOICE" >/dev/null \
+            || warn "Could not select the image provider; run: genwal ai provider $PROVIDER_CHOICE"
+    fi
+fi
+AI_SUMMARY="$("$PYTHON_EXEC" src/cli.py ai status --short 2>/dev/null || echo "see: genwal ai status")"
 
 # ---------------------------------------------------------------- systemd
 mkdir -p "$SYSTEMD_DIR"
@@ -299,6 +304,7 @@ Wants=network-online.target
 Type=oneshot
 WorkingDirectory=$PROJECT_DIR
 ExecStart=$PYTHON_EXEC src/cli.py run
+${XDG_CONFIG_HOME:+Environment=XDG_CONFIG_HOME=$XDG_CONFIG_HOME}
 Environment=DISPLAY=:0
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
 
@@ -339,15 +345,12 @@ echo ""
 log "Gen-Wal $LABEL installed 🚀"
 echo "   Install dir : $PROJECT_DIR"
 echo "   Config      : $CONFIG_DEST"
-echo "   Daily run   : $RUN_AT"
-if [ -n "$AI_KEY" ]; then
-    echo "   AI          : enabled (genwal ai status)"
-else
-    echo "   AI          : off - works without a key; enable later with: genwal ai enable --key <key>"
-fi
+echo "   Daily run   : $RUN_AT (change with: genwal schedule set HH:MM)"
+echo "   Images      : $AI_SUMMARY"
 echo "   MCP         : $MCP_STATUS"
 echo ""
 echo "   genwal run                 # generate and apply a wallpaper now"
+echo "   genwal ai configure        # change the image provider or its API key"
 echo "   genwal composition show    # layout, position and typography"
 echo "   genwal --version"
 if [ "$MCP_STATUS" = "installed" ]; then

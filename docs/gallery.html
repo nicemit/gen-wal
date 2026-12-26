@@ -402,9 +402,12 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
   "image_provider": "ai",
   "ai": {
     "backend": "openrouter",
-    "api_key": "YOUR_OPENROUTER_API_KEY",
-    "model": "google/gemma-4-31b-it:free",
-    "image_model": "bytedance-seed/seedream-5-0-flash"
+    "providers": {
+      "openrouter": {
+        "model": "google/gemma-4-31b-it:free",
+        "image_model": "bytedance-seed/seedream-5-0-flash"
+      }
+    }
   }
 }</textarea>
                     <div>
@@ -415,13 +418,17 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
 "image_provider": "ai",
 "ai": {
   "backend": "openrouter",
-  "api_key": "YOUR_OPENROUTER_API_KEY",
-  "image_model": "bytedance-seed/seedream-5-0-flash"
+  "providers": {
+    "openrouter": {
+      "image_model": "bytedance-seed/seedream-5-0-flash"
+    }
+  }
 }</pre>
                         <ul class="text-neutral-500 text-xs mb-4 space-y-1 list-disc pl-4">
+                            <li><strong>Key stays out of the JSON</strong>: add it with <code>genwal ai key set --provider openrouter</code>.</li>
                             <li><strong>Background only</strong>: your goals are never sent to the model.</li>
                             <li><strong>Exact text</strong>: all text is still rendered locally with Pillow.</li>
-                            <li><strong>Fallback safe</strong>: a failed request falls back to the local mesh provider.</li>
+                            <li><strong>Fallback safe</strong>: scheduled runs fall back to the local mesh provider and record why.</li>
                         </ul>
                     </div>
                     <button onclick="copyCmd(document.getElementById('config-openrouter').value)" class="w-full bg-accent hover:bg-blue-600 text-white font-mono text-xs py-2.5 rounded-md transition-colors border border-blue-700 font-semibold shadow-md">
@@ -446,9 +453,12 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
   "image_provider": "ai",
   "ai": {
     "backend": "openai_compatible",
-    "base_url": "http://localhost:1234/v1",
-    "api_key": "sk-no-key-needed",
-    "model": "your-image-model"
+    "providers": {
+      "openai_compatible": {
+        "base_url": "http://localhost:1234/v1",
+        "model": "your-image-model"
+      }
+    }
   }
 }</textarea>
                     <div>
@@ -459,8 +469,12 @@ Discipline weighs ounces, regret weighs tons. When you feel like quitting, remem
 "image_provider": "ai",
 "ai": {
   "backend": "openai_compatible",
-  "base_url": "http://localhost:1234/v1",
-  "model": "your-image-model"
+  "providers": {
+    "openai_compatible": {
+      "base_url": "http://localhost:1234/v1",
+      "model": "your-image-model"
+    }
+  }
 }</pre>
                         <ul class="text-neutral-500 text-xs mb-4 space-y-1 list-disc pl-4">
                             <li><strong>Self-hosted</strong>: point <code>base_url</code> at your own image server.</li>

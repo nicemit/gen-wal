@@ -89,6 +89,8 @@ class ComposeResult:
     error: str | None = None
     message: str = ""
     result: dict[str, Any] = field(default_factory=dict)
+    source_wallpaper_id: str = ""
+    revision: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

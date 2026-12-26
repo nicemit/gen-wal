@@ -96,8 +96,8 @@ class TestPipelineCharacterization(unittest.TestCase):
             out_path = match.group(1).strip()
             try:
                 self.assertTrue(os.path.isfile(out_path))
-                self.assertIn("AI Image Generation Failed", output.getvalue())
-                self.assertIn("AI Quote Generation Failed", output.getvalue())
+                self.assertIn("AI image unavailable", output.getvalue())
+                self.assertIn("AI quotes skipped: unknown image provider", output.getvalue())
             finally:
                 if os.path.exists(out_path):
                     os.remove(out_path)

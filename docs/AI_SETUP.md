@@ -1,157 +1,219 @@
-# AI Providers
+# Image Providers
 
-AI is optional in Gen-Wal. It can generate the **background image** (and, for
-configs without content sources, a legacy quote). Your goals, reminders and
-other content are never sent to an AI service: all text is rendered locally by
-the Pillow composition engine after the background is created.
+Gen-Wal generates the wallpaper background with an image provider and then
+renders your text locally with Pillow. Your goals, reminders and other content
+are never sent to an image service.
 
-## Without an API key
+| Provider | Key | What you get |
+| :--- | :--- | :--- |
+| **OpenRouter** (default) | Required | The configured image model (default `bytedance-seed/seedream-5-0-flash`), the nearest supported aspect ratio, up to the `2K` tier |
+| **Pollinations** | Optional | Without a key: free tier, 1024 px on the long edge (upscaled), a small watermark, about one image every 45 s. With a key: up to 2048 px |
+| **Local procedural** | None | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, generated on your computer |
+| OpenAI, OpenAI-compatible server, Ollama | Required / optional / none | Other adapters behind the same interface |
 
-Gen-Wal is fully usable without a key, and that is the default:
+Your own image files and your current desktop wallpaper work as backgrounds
+with every provider and need no key.
 
-| Feature | Without a key |
-| :--- | :--- |
-| Backgrounds | Local generators (`mesh` by default; also `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`), your own image, or your current desktop wallpaper |
-| Content (goals, reminders, intentions) | Works; content is always local |
-| Legacy quotes | Bundled quote list (`csv`) |
-| Composition, presets, layout controls | Works |
-| Catalog, preview, apply, restore, refresh | Works |
-| Auto-compose | Works |
-| MCP server | Works (optional install) |
-| AI backgrounds and AI quotes | Need a key (or a local `openai_compatible`/`ollama` server) |
+## One configuration file
 
-The installer only asks for a key on first install and accepts an empty answer.
-If an `ai` provider is selected but no key is configured (or only a placeholder
-such as `YOUR_OPENROUTER_API_KEY`), Gen-Wal prints a one-line notice and uses
-the local providers without contacting the AI service.
+Provider selection, API keys and provider settings are stored only in
+`~/.config/genwal/config.json`. Gen-Wal does not read environment variables
+such as `OPENROUTER_API_KEY` or `POLLINATIONS_API_KEY`, and there is no `.env`
+file. The CLI, the scheduled systemd run and the MCP server all read this file,
+so a change made with `genwal ai ...` applies everywhere at once.
 
-## Enabling AI later
+The directory is kept at mode `0700` and the file at `0600`. Changes are
+written atomically under a lock, and updating one setting never touches the
+stored keys. `genwal ai status`, `genwal config get` and the MCP tools never
+show a key, and provider error messages have stored keys removed.
+
+## Choosing a provider during installation
+
+The interactive installer asks three things:
+
+1. Whether to install MCP support for AI agents.
+2. Which image provider to use: OpenRouter (default), Pollinations, or local
+   procedural backgrounds.
+3. The API key for that provider. Input is hidden, and you can press Enter to
+   skip. For Pollinations the key is optional.
+
+The key is read by Gen-Wal itself and written straight to the config file. It
+is never passed as a command-line argument or through an environment variable.
+Non-interactive installs (`--yes`, or no terminal) select OpenRouter on a fresh
+install, or `--provider openrouter|pollinations|local` if given. Upgrades keep
+your provider and keys.
+
+## Managing providers and keys later
 
 ```bash
-genwal ai enable --key sk-or-...      # OpenRouter key from https://openrouter.ai/keys
-genwal ai status                      # What is enabled and whether a key is set
-genwal ai disable                     # Back to local images and quotes (--forget-key removes the key)
+genwal ai status                              # provider, key state, problems, fallback
+genwal ai configure                           # the installer's provider + key questions
+genwal ai provider openrouter                 # switch provider (all stored keys are kept)
+genwal ai provider pollinations
+genwal ai provider local                      # local procedural backgrounds
+genwal ai key set --provider openrouter       # add or replace a key (prompted, not echoed)
+genwal ai key set --provider pollinations
+genwal ai key remove --provider openrouter    # delete a key; the provider stays selected
+genwal ai enable [--provider NAME]            # use AI for images (and quotes where supported)
+genwal ai disable [--forget-key]              # local backgrounds and bundled quotes; keys kept
 ```
 
-`genwal ai enable` stores the key in `~/.config/genwal/config.json`, sets
-`image_provider` and `quote_provider` to `ai` (use `--images-only` or
-`--quotes-only` for one of them), and picks a current free OpenRouter text
-model (and a free image model when one is offered). It refuses to enable AI if
-no key is available. Other options: `--backend openai|openai_compatible|ollama`,
-`--no-model-lookup`, and `--key -` to read the key from standard input. You can
-also keep the key in `OPENROUTER_API_KEY` (or `OPENAI_API_KEY`) instead of the
-config file. To pass a key to a fresh install, set `OPENROUTER_API_KEY` when
-running the installer.
+- `key set` prompts without echo. For scripts, pipe the key in with
+  `--stdin`, for example `pass show openrouter | genwal ai key set --provider openrouter --stdin`.
+  Keys are not accepted as command-line arguments (`genwal config set ...api_key`
+  is refused) because they would end up in your shell history.
+- Each provider keeps its own key, so switching back and forth never asks for a
+  key again.
+- Removing a key never switches provider. If the selected provider then has no
+  key, `genwal ai status` says so and tells you the command to fix it.
+- Switching to a provider that has no key is allowed. `ai provider` warns and
+  shows the command to add the key.
 
-## Activating AI backgrounds manually
+## When the selected provider is not configured
 
-The same result in `~/.config/genwal/config.json`:
+Gen-Wal never quietly swaps the selected provider for another one.
+
+- **Explicit requests.** A described background (`background.prompt`, from
+  MCP or the service API) fails with `image_provider_unavailable` or
+  `image_generation_failed`. The error names the provider and says what is
+  missing, for example `no OpenRouter API key is configured. Add one with:
+  genwal ai key set --provider openrouter`.
+- **Unattended runs.** Scheduled and default runs print a one-line notice and
+  use the local `mesh` background, so the daily wallpaper still updates. The
+  catalog records it: `background.provider` is `mesh`,
+  `background.requested_provider` is `ai`, and `background.generation.fallback`
+  holds the reason and error code.
+
+`genwal ai status` shows `Local fallback: ACTIVE` while this is happening.
+
+## The configuration model
 
 ```json
 {
     "image_provider": "ai",
     "ai": {
         "backend": "openrouter",
-        "api_key": "sk-or-...",
-        "image_model": "bytedance-seed/seedream-5-0-flash"
+        "providers": {
+            "openrouter": {
+                "api_key": "set with genwal ai key set",
+                "image_model": "bytedance-seed/seedream-5-0-flash",
+                "model": "google/gemma-4-31b-it:free"
+            },
+            "pollinations": {
+                "image_model": "flux"
+            }
+        }
     }
 }
 ```
 
-If the backend is missing, misconfigured, has no key, or a request fails,
-Gen-Wal falls back to the local `mesh` provider. Generated AI images are cached
-in `~/.cache/genwal/ai/` per seed and backend.
+- `image_provider: "ai"` uses the provider named in `ai.backend`. A pattern
+  name (`mesh`, `waves`, ...) means local procedural backgrounds. This is what
+  `genwal ai provider` and `enable`/`disable` change.
+- `ai.providers.<name>` holds that provider's key and settings. Change a setting
+  with, for example,
+  `genwal config set ai.providers.openrouter.image_model 'some/model'`.
+- Configs from older versions with a single `ai.api_key` keep working. That key
+  belongs to the provider in `ai.backend`. The first `genwal ai` change moves
+  it into `ai.providers.<backend>`.
 
-## Prompt generation
+## Prompts
 
-You do not write prompts. `src/ai_prompt.py` builds the image prompt from the
-run's color palette (including hex codes) and the active theme's style hints.
-Personal content is not part of the prompt.
+You do not need to write prompts. `src/ai_prompt.py` turns a short description
+(or, with none, a seed-chosen subject for the style) into a full prompt:
+subject, medium, lighting, depth, palette, a focal point placed away from the
+text, a calm area where the text will go, and the aspect ratio. Every prompt
+ends with an instruction for background art only: no text, letters, logos,
+watermarks, signatures, UI, frames or borders.
 
-## Supported backends
+Styles: `landscape`, `architecture`, `abstract`, `scifi`, `minimal` (aliases:
+`cyberpunk`/`futuristic` → `scifi`, `photo`/`photography`/`nature` → `landscape`,
+`city`/`urban` → `architecture`, `art` → `abstract`).
 
-| `ai.backend` | Images | Text (legacy quotes) |
-| :--- | :--- | :--- |
-| `openrouter` (default) | Yes | Yes |
-| `openai` | Yes | Yes |
-| `openai_compatible` | Yes | Yes |
-| `ollama` | Yes | No |
-| `gemini` | Not implemented | No |
-| `anthropic` | Not implemented | No |
+Ask for a described background from MCP or the service API:
+
+```json
+{"kind": "generated", "prompt": "fog over a pine valley at dawn", "style": "landscape"}
+```
+
+Optional `backend` and `model` override the configured ones for that request.
+The override uses that provider's own stored key and settings.
+
+Personal content is never part of the prompt. The only content-derived input is
+the layout: which side and height of the frame the text occupies, so the prompt
+can ask for negative space there. A description that contains the text of the
+wallpaper's own goals, reminders or title is rejected with `ContentError`.
+
+Generated images are cached in `~/.cache/genwal/ai/`, keyed by provider, model,
+request size, tier, prompt and seed. AI images are not given the vignette and
+grain applied to procedural backgrounds, and they are cover-fitted (cropped,
+never stretched) to the target resolution.
+
+## Provider details
+
+Adapters live in `src/providers/images/ai/<name>.py`. Each one declares its
+label, whether it needs a key (`AUTH = "required" | "optional" | "none"`) and
+its default settings. Each one also handles its own requests, size limits and
+API errors. Adding a provider means adding one module and listing it in
+`IMAGE_BACKENDS`; wallpaper creation, composition, the CLI and MCP do not change.
+
+| `ai.backend` | Images | Text (legacy quotes) | Key |
+| :--- | :--- | :--- | :--- |
+| `openrouter` (default) | Yes | Yes | Required |
+| `pollinations` | Yes | No | Optional |
+| `openai` | Yes | Yes | Required |
+| `openai_compatible` | Yes | Yes | Optional |
+| `ollama` | Yes | No | None |
 
 ### OpenRouter
 
-A single API key covers text and images:
+- Images: `POST https://openrouter.ai/api/v1/images` with
+  `ai.providers.openrouter.image_model`.
+- Text for legacy quotes: `POST /chat/completions` with
+  `ai.providers.openrouter.model`.
+- Get a key at https://openrouter.ai/keys.
 
-- Text: `POST https://openrouter.ai/api/v1/chat/completions`
-- Images: `POST https://openrouter.ai/api/v1/images`
+Image models accept a fixed set of aspect ratios. Gen-Wal requests the closest
+one to the target resolution (`21:9` for 3440x1440 and 2048x829, `16:9` for
+1920x1080) and a `2K` resolution tier for displays wider than 1400 pixels
+(`1K` otherwise), then cover-fits the result. You can override this with
+`aspect_ratios` (a list) or `image_resolution` (`1K`, `2K` or `4K`) in the
+provider block. If a model rejects the resolution field, the request is retried
+without it. `genwal ai enable` picks a current free text model, and a free
+image model when one is offered (`--no-model-lookup` skips this). Check current
+models at https://openrouter.ai/models.
 
-```json
-{
-    "image_provider": "ai",
-    "quote_provider": "ai",
-    "ai": {
-        "backend": "openrouter",
-        "api_key": "sk-or-...",
-        "model": "google/gemma-4-31b-it:free",
-        "image_model": "bytedance-seed/seedream-5-0-flash"
-    }
-}
-```
+### Pollinations
 
-`model` is used for quote text and `image_model` for backgrounds. You can omit
-`api_key` if `OPENROUTER_API_KEY` is set in the environment. The aspect ratio
-is derived from the configured `resolution`.
-
-OpenRouter offers free text models (IDs ending in `:free`), which
-`genwal ai enable` selects automatically. Free image models are only sometimes
-offered; when none are available the configured low-cost image model is kept.
-Check current models at https://openrouter.ai/models.
-
-```bash
-genwal config set ai.api_key 'sk-or-...'
-genwal config set ai.model 'google/gemma-4-31b-it:free'
-genwal config set ai.image_model 'bytedance-seed/seedream-5-0-flash'
-```
+- **Without a key:** the free `image.pollinations.ai` endpoint. It is limited
+  to 1024 pixels on the long edge (the image is upscaled to your display), may
+  add a small watermark, and allows roughly one image every 45 seconds. Gen-Wal
+  waits for the rate limit once and records these limitations in
+  `background.generation.limitations`, with `tier: "free"`.
+- **With a key:** `gen.pollinations.ai` at up to 2048 pixels, recorded as
+  `tier: "api_key"`.
+- The model is set by `ai.providers.pollinations.image_model` (default `flux`).
 
 ### OpenAI
 
-```json
-{
-    "image_provider": "ai",
-    "ai": {
-        "backend": "openai",
-        "api_key": "sk-...",
-        "model": "dall-e-3"
-    }
-}
+Set the provider with `genwal ai provider openai` and the key with
+`genwal ai key set --provider openai`. `model` in `ai.providers.openai` selects
+the image model (default `dall-e-3`).
+
+### Local servers (LM Studio, Ollama and other OpenAI-compatible APIs)
+
+```bash
+genwal ai provider openai_compatible
+genwal config set ai.providers.openai_compatible.base_url http://localhost:1234/v1
+genwal config set ai.providers.openai_compatible.model flux-image-v1
 ```
 
-You can omit `api_key` if `OPENAI_API_KEY` is set in the environment.
-
-### Local servers (LM Studio and other OpenAI-compatible APIs)
-
-Any server that exposes an OpenAI-compatible API can be used:
-
-```json
-{
-    "image_provider": "ai",
-    "ai": {
-        "backend": "openai_compatible",
-        "base_url": "http://localhost:1234/v1",
-        "model": "flux-image-v1"
-    }
-}
-```
-
-For LM Studio, make sure the local server is started. Ollama can be used
-through the `ollama` backend for images, or through `openai_compatible` with
-`base_url` set to `http://localhost:11434/v1` if your setup exposes an
-image-capable endpoint.
+A key is optional; add one with `genwal ai key set --provider openai_compatible`
+if your server needs it. The `ollama` provider uses `http://localhost:11434/v1`
+by default and needs an image-capable model.
 
 ### Gemini and Anthropic
 
 `gemini` and `anthropic` are placeholder modules that raise
-`NotImplementedError`; selecting them falls back to `mesh`. They are kept as
-starting points for anyone who wants to add those SDKs locally
-(`src/providers/images/ai/`).
+`NotImplementedError`. They are not offered by `genwal ai provider`, and are kept
+as starting points for anyone who wants to add those SDKs locally.

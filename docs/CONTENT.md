@@ -1,15 +1,18 @@
 # Content Layer
 
-Gen-Wal's content layer provides a generic content model, composable content
-providers, local JSON storage, a content service, and CLI and MCP tools for
-inspecting and editing content.
-Content is kept completely separate from presentation: `ContentDocument`
-contains no layout, typography, color, or rendering fields.
+Gen-Wal's content layer stores the list that later appears on the wallpaper.
+It provides a generic content model, composable content providers, local JSON
+storage, a content service, and CLI and MCP tools for inspecting and editing
+content.
+
+Gen-Wal does not manage tasks. It keeps the list, and the composition engine
+draws that list onto a wallpaper. Content is kept separate from presentation:
+`ContentDocument` contains no layout, typography, color, or rendering fields.
 
 ## Architecture
 
 ```
-CLI / future MCP / future GUI
+CLI / MCP
    │
    ▼
 src.content.service.ContentService
@@ -189,7 +192,7 @@ ${XDG_DATA_HOME:-~/.local/share}/genwal/content.json
 ## Content service
 
 `src/content/service.py` is the shared application-service interface for the
-CLI, the pipeline, and future MCP/GUI consumers:
+CLI, the pipeline, and the MCP server:
 
 - `collect(...)` / `get_document(...)`: resolve configured or explicit sources
   into one `ContentDocument`, with `seed`, `env`, `options`, and optional
@@ -231,8 +234,8 @@ Privacy note: content text is not placed into the image provider environment
 (`env["quote"]` remains unset as before), so personal goals/reminders are not
 sent to external image generation. With content sources configured, the
 external AI quote provider is skipped as well. All text, including personal
-content, is rendered locally by the composition engine. This preserves the
-approved default that personal content is not sent to external services.
+content, is rendered locally by the composition engine. Personal content is
+not sent to external services.
 
 ## CLI
 

@@ -1,11 +1,33 @@
-from PIL import Image, ImageDraw, ImageFilter
-import random
 import math
+import random
+
+import numpy as np
+from PIL import Image
+
+from src.color.tones import is_dark, mix, parse_rgb, tone
 from src.providers.base import ImageProvider, register_provider
 from src.seed import derive_seed
 
 
+def _ridge_profile(rng: random.Random, xs: np.ndarray, roughness: float) -> np.ndarray:
+    """Ridge line in [-1, 1]: broad smooth massifs with finer ridged detail."""
+    profile = np.zeros_like(xs)
+    amplitude, frequency, total = 1.0, rng.uniform(0.35, 0.7), 0.0
+    for octave in range(5):
+        phase = rng.uniform(0, math.tau)
+        wave = np.sin(xs * frequency * math.tau + phase)
+        if octave >= 2:
+            wave = (1.0 - np.abs(wave)) * 2.0 - 1.0
+        profile += amplitude * wave
+        total += amplitude
+        amplitude *= roughness
+        frequency *= rng.uniform(2.0, 2.6)
+    return profile / total
+
+
 class WavesImageProvider(ImageProvider):
+    """Layered ridges fading into atmospheric haze."""
+
     def __init__(self, config):
         pass
 
@@ -14,98 +36,57 @@ class WavesImageProvider(ImageProvider):
         return "waves"
 
     def generate(self, seed: int, env: dict, theme_hints: dict, width: int = 1920, height: int = 1080) -> Image.Image:
-        rng = random.Random(seed)
-
+        rng = random.Random(derive_seed(seed, "wave_params"))
         palette = env.get("palette", {})
-        bg_hex = palette.get("background", "#0e1116")
-        accent_hex = palette.get("accent", "#c8a15a")
-        sec_hex = palette.get("secondary", "#2d333b")
-        hl_hex = palette.get("highlight", "#ffffff")
+        bg = parse_rgb(palette.get("background"), "#0e1116")
+        accent = parse_rgb(palette.get("accent"), "#c8a15a")
+        secondary = parse_rgb(palette.get("secondary"), "#2d333b")
+        dark = is_dark(bg)
 
-        def hex_to_rgb(h):
-            h = h.lstrip('#')
-            return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
+        if dark:
+            sky_top = tone(bg, 0.06, 0.4)
+            horizon = tone(mix(secondary, accent, 0.35), 0.40, 0.28)
+            near = tone(secondary, 0.04, 0.3)
+            glow_col = tone(accent, 0.66, 0.55)
+        else:
+            sky_top = tone(secondary, 0.78, 0.3)
+            horizon = tone(mix(accent, bg, 0.5), 0.92, 0.25)
+            near = tone(secondary, 0.28, 0.3)
+            glow_col = tone(accent, 0.94, 0.5)
 
-        bg_col = hex_to_rgb(bg_hex)
-        accent_col = hex_to_rgb(accent_hex)
-        sec_col = hex_to_rgb(sec_hex)
-        hl_col = hex_to_rgb(hl_hex)
+        aspect = width / height
+        xs = np.linspace(0.0, aspect, width, dtype=np.float32)
+        ys = np.linspace(0.0, 1.0, height, dtype=np.float32)[:, None]
+        horizon_y = rng.uniform(0.42, 0.55)
 
-        # Build a color pool from palette for wave fills
-        wave_palette = [accent_col, sec_col]
-        blend_rng = random.Random(derive_seed(seed, "wave_colors"))
-        for _ in range(3):
-            c1, c2 = blend_rng.sample([bg_col, accent_col, sec_col, hl_col], 2)
-            t = blend_rng.uniform(0.25, 0.75)
-            wave_palette.append((
-                int(c1[0] * t + c2[0] * (1 - t)),
-                int(c1[1] * t + c2[1] * (1 - t)),
-                int(c1[2] * t + c2[2] * (1 - t)),
-            ))
+        t = np.clip(ys / horizon_y, 0.0, 1.0) ** 1.4
+        canvas = (
+            np.array(sky_top, np.float32) * (1 - t)[..., None]
+            + np.array(horizon, np.float32) * t[..., None]
+        )
+        canvas = np.broadcast_to(canvas, (height, width, 3)).copy()
 
-        # 1. Create gradient base (top to bottom)
-        base = Image.new('RGB', (width, height))
-        base_draw = ImageDraw.Draw(base)
-        for y in range(height):
-            t = y / height
-            t = t * t * (3 - 2 * t)  # smoothstep
-            r = int(bg_col[0] * (1 - t) + sec_col[0] * t)
-            g = int(bg_col[1] * (1 - t) + sec_col[1] * t)
-            b = int(bg_col[2] * (1 - t) + sec_col[2] * t)
-            base_draw.line([(0, y), (width, y)], fill=(r, g, b))
+        sun_x = rng.uniform(0.15, 0.85) * aspect
+        sun_y = horizon_y - rng.uniform(0.02, 0.12)
+        dist = (xs[None, :] - sun_x) ** 2 + ((ys - sun_y) * 1.6) ** 2
+        glow = np.exp(-dist / 0.05) * 0.55 + np.exp(-dist / 0.6) * 0.25
+        canvas += (np.array(glow_col, np.float32) - canvas) * glow[..., None]
 
-        # 2. Seed-derived wave parameters
-        param_rng = random.Random(derive_seed(seed, "wave_params"))
-        wave_count = param_rng.randint(4, 8)
+        layers = rng.randint(5, 7)
+        haze = np.array(horizon, np.float32)
+        for index in range(layers):
+            depth = index / (layers - 1)
+            crest = horizon_y - 0.04 + depth ** 1.15 * 0.42
+            amplitude = (0.07 + 0.12 * (1 - depth)) * rng.uniform(0.75, 1.15)
+            profile = crest - amplitude * (0.5 + 0.5 * _ridge_profile(rng, xs, rng.uniform(0.36, 0.46)))
+            colour = np.array(mix(horizon, near, 0.18 + 0.82 * depth ** 0.9), np.float32)
+            below = (ys - profile[None, :]) * height
+            alpha = np.clip(below / 1.5 + 0.5, 0.0, 1.0)
+            fog = np.clip((ys - profile[None, :]) / 0.13, 0.0, 1.0) ** 0.8 * (0.7 * (1 - depth) + 0.15)
+            fill = colour + (haze - colour) * fog[..., None]
+            canvas += (fill - canvas) * alpha[..., None]
 
-        waves = []
-        for i in range(wave_count):
-            # Each wave sits at a different vertical position (spread across canvas)
-            base_y = height * (0.25 + 0.65 * (i / max(wave_count - 1, 1)))
-            waves.append({
-                'base_y': base_y,
-                'amplitude': param_rng.uniform(height * 0.02, height * 0.08),
-                'frequency': param_rng.uniform(0.003, 0.012),
-                'phase': param_rng.uniform(0, math.pi * 2),
-                'secondary_amp': param_rng.uniform(height * 0.005, height * 0.025),
-                'secondary_freq': param_rng.uniform(0.008, 0.025),
-                'secondary_phase': param_rng.uniform(0, math.pi * 2),
-                'color': rng.choice(wave_palette),
-            })
-
-        # 3. Draw wave layers back-to-front (topmost first so lower waves overlay)
-        for wave in waves:
-            layer = Image.new('RGBA', (width, height), (0, 0, 0, 0))
-            layer_draw = ImageDraw.Draw(layer)
-
-            # Compute wave curve: y = base_y + amp*sin(freq*x + phase) + secondary harmonic
-            points_top = []
-            for x in range(width):
-                y = wave['base_y']
-                y += wave['amplitude'] * math.sin(wave['frequency'] * x + wave['phase'])
-                y += wave['secondary_amp'] * math.sin(wave['secondary_freq'] * x + wave['secondary_phase'])
-                points_top.append((x, y))
-
-            # Build polygon: wave curve on top, bottom of image on bottom
-            polygon = list(points_top)
-            polygon.append((width, height))
-            polygon.append((0, height))
-
-            col = wave['color']
-            alpha = rng.randint(140, 210)
-            layer_draw.polygon(polygon, fill=(col[0], col[1], col[2], alpha))
-
-            base.paste(Image.alpha_composite(
-                base.convert('RGBA'), layer
-            ).convert('RGB'))
-            base = base.convert('RGB')
-
-        # 4. Gentle blur for soft blending
-        blur_rng = random.Random(derive_seed(seed, "wave_blur"))
-        blur_radius = blur_rng.uniform(1.0, 3.0)
-        base = base.filter(ImageFilter.GaussianBlur(radius=blur_radius))
-
-        return base
+        return Image.fromarray(np.clip(canvas + 0.5, 0, 255).astype(np.uint8), "RGB")
 
 
 register_provider('image', WavesImageProvider)

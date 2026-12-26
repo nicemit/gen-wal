@@ -15,6 +15,64 @@ from src.providers import auto_register, list_registered_providers
 from src.history import list_history, apply_history
 from src.content.cli import add_content_parser, run_content_command
 
+
+def _run_catalog_command(action, as_json, default_code):
+    """Run a catalog-producing service call; print JSON or exit on errors."""
+    from src.backgrounds import BackgroundError
+    from src.content.models import ContentError
+    from src.desktop import BackendCapabilityError, BackendError
+    from src.services.creation import ContentPlanError
+    from src.services.state import StateError
+    from src.services.wallpaper_catalog import CatalogError
+
+    try:
+        result = action()
+    except (
+        CatalogError,
+        ContentPlanError,
+        BackgroundError,
+        BackendCapabilityError,
+        BackendError,
+        ContentError,
+        StateError,
+        OSError,
+    ) as exc:
+        code = getattr(exc, "code", None)
+        message = getattr(exc, "message", None) or str(exc)
+        extra = {}
+        if isinstance(exc, BackendCapabilityError):
+            extra["capability"] = exc.capability
+            extra["backend"] = exc.backend
+        elif isinstance(exc, ContentError):
+            code = (
+                "content_not_found"
+                if "not found" in message.lower()
+                else "invalid_content"
+            )
+        elif isinstance(exc, StateError):
+            code = "state_error"
+        elif isinstance(exc, OSError):
+            code = "io_error"
+        elif isinstance(exc, BackendError):
+            code = "backend_error"
+        error_payload = {
+            "ok": False,
+            "error": str(code or default_code),
+            "message": str(message),
+        }
+        error_payload.update(extra)
+        if as_json:
+            print(json.dumps(error_payload, indent=2))
+        else:
+            print(f"❌ {message}", file=sys.stderr)
+        sys.exit(1)
+    if as_json:
+        payload = result.to_dict()
+        payload["ok"] = True
+        print(json.dumps(payload, indent=2))
+    return result
+
+
 def main():
     from src.version import __version__
 
@@ -119,6 +177,30 @@ def main():
         "--display", default=None, help="Optional display id, name or index selector"
     )
     refresh_parser.add_argument(
+        "--json", action="store_true", help="Print machine-readable JSON"
+    )
+
+    # genwal compose
+    compose_parser = subparsers.add_parser(
+        "compose",
+        help="Compose saved content over the current background without applying it",
+        description=(
+            "Compose saved content over the current original desktop background, "
+            "or with --from over a catalog wallpaper's exact background, palette "
+            "and layout settings. Creates a new catalog wallpaper; never applies it."
+        ),
+    )
+    compose_parser.add_argument(
+        "--from",
+        dest="source_wallpaper_id",
+        default=None,
+        metavar="WALLPAPER_ID",
+        help="Catalog wallpaper ID (wp_<16 hex>) to use as the template",
+    )
+    compose_parser.add_argument(
+        "--display", default=None, help="Optional display id, name or index selector"
+    )
+    compose_parser.add_argument(
         "--json", action="store_true", help="Print machine-readable JSON"
     )
 
@@ -246,7 +328,9 @@ def main():
             edit_theme(args.name) # already creates template & opens editor
     elif args.command == "config":
         if getattr(args, 'subcommand', None) == "get":
-            config = load_config()
+            from src.ai_setup import mask_secrets
+
+            config = mask_secrets(load_config())
             if args.key:
                 keys = args.key.split('.')
                 curr = config
@@ -281,8 +365,14 @@ def main():
                 sys.exit(1)
             print(f"✅ Set {args.key} = {json.dumps(value)}")
         elif getattr(args, 'subcommand', None) == "set":
+            from src.ai_setup import _is_secret_field
             from src.config import update_config_path
-            
+
+            if _is_secret_field(args.key.split('.')[-1]):
+                print("❌ API keys are not set on the command line (they would stay in your shell history).", file=sys.stderr)
+                print("   Use: genwal ai key set --provider <openrouter|pollinations|...>", file=sys.stderr)
+                sys.exit(1)
+
             # Autocast value dynamically
             val_str = args.value
             if val_str.isdigit(): val_str = int(val_str)
@@ -361,63 +451,16 @@ def main():
         else:
             print(result.message)
     elif args.command == "refresh":
-        from src.backgrounds import BackgroundError
-        from src.content.models import ContentError
-        from src.desktop import BackendCapabilityError, BackendError
-        from src.services.creation import ContentPlanError
-        from src.services.state import StateError
-        from src.services.wallpaper_catalog import CatalogError
         from src.services.wallpaper_service import WallpaperService
 
-        try:
-            result = WallpaperService().refresh_wallpaper(
+        result = _run_catalog_command(
+            lambda: WallpaperService().refresh_wallpaper(
                 args.wallpaper_id, display=args.display, log=False
-            )
-        except (
-            CatalogError,
-            ContentPlanError,
-            BackgroundError,
-            BackendCapabilityError,
-            BackendError,
-            ContentError,
-            StateError,
-            OSError,
-        ) as exc:
-            code = getattr(exc, "code", None)
-            message = getattr(exc, "message", None) or str(exc)
-            extra = {}
-            if isinstance(exc, BackendCapabilityError):
-                extra["capability"] = exc.capability
-                extra["backend"] = exc.backend
-            elif isinstance(exc, ContentError):
-                code = (
-                    "content_not_found"
-                    if "not found" in message.lower()
-                    else "invalid_content"
-                )
-            elif isinstance(exc, StateError):
-                code = "state_error"
-            elif isinstance(exc, OSError):
-                code = "io_error"
-            elif isinstance(exc, BackendError):
-                code = "backend_error"
-            code = str(code or "refresh_failed")
-            error_payload = {
-                "ok": False,
-                "error": code,
-                "message": str(message),
-            }
-            error_payload.update(extra)
-            if args.json:
-                print(json.dumps(error_payload, indent=2))
-            else:
-                print(f"❌ {message}", file=sys.stderr)
-            sys.exit(1)
-        payload = result.to_dict()
-        payload["ok"] = True
-        if args.json:
-            print(json.dumps(payload, indent=2))
-        else:
+            ),
+            args.json,
+            "refresh_failed",
+        )
+        if not args.json:
             print(
                 f"✅ Refreshed wallpaper: {result.wallpaper_id} "
                 f"(from {result.refresh_of})"
@@ -426,6 +469,27 @@ def main():
             print("   Not applied to the desktop.")
             if result.adjustments.get("contrast_adjusted"):
                 print("   Contrast adjusted for readability.")
+    elif args.command == "compose":
+        from src.services.wallpaper_service import WallpaperService
+
+        result = _run_catalog_command(
+            lambda: WallpaperService().compose_current_wallpaper(
+                source_wallpaper_id=args.source_wallpaper_id,
+                display=args.display,
+                log=False,
+            ),
+            args.json,
+            "compose_failed",
+        )
+        if not args.json:
+            source = (
+                f" (from {result.source_wallpaper_id})"
+                if result.source_wallpaper_id
+                else ""
+            )
+            print(f"✅ Composed wallpaper: {result.wallpaper_id}{source}")
+            print(f"   Path: {result.path}")
+            print("   Not applied to the desktop.")
     elif args.command == "seed":
         config = load_config()
         theme_name = config.get("theme", "minimal")
@@ -765,6 +829,8 @@ register_provider("{args.type}", {class_name}, origin="user")
             cfg = load_config()
             print(f"  Theme: {cfg.get('theme', 'minimal')}")
             print(f"  Seed Mode: {cfg.get('seed', 'auto')}")
+            from src.ai_setup import ai_status, short_summary
+            print(f"  Image provider: {short_summary(ai_status(cfg))}")
         except Exception as e:
             print(f"  ❌ Failed to parse config: {e}")
             

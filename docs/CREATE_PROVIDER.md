@@ -1,6 +1,6 @@
-# Creating User Providers (BYOA)
+# Creating User Providers
 
-Gen-Wal supports **Bring Your Own Algorithm (BYOA)**. You can easily add your own algorithms to generate wallpapers, color palettes, or quotes by simply placing a `.py` file into the plugin directories.
+You can add your own Python providers for wallpapers, color palettes, or quotes by placing a `.py` file into the plugin directories.
 
 ## Installation Location
 

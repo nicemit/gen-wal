@@ -323,6 +323,51 @@ def apply_uniform_veil(
     return apply_color_mask(canvas, color, mask)
 
 
+def make_feathered_box_mask(
+    size: tuple[int, int],
+    boxes: Iterable[tuple[int, int, int, int]],
+    alpha: float,
+    feather: float,
+) -> Image.Image:
+    """Close to *alpha* inside *boxes*, fading smoothly to zero over *feather* px.
+
+    The mask has no hard edge anywhere: each box is grown by *feather* and
+    blurred so that the original box still receives ~98% of *alpha*.
+    """
+    from PIL import ImageDraw, ImageFilter
+
+    level = int(round(max(0.0, min(1.0, alpha)) * 255))
+    # The mask is smooth, so it is built at quarter resolution and upscaled.
+    scale = 0.25
+    small = (max(1, round(size[0] * scale)), max(1, round(size[1] * scale)))
+    pad = max(1.0, feather * scale)
+    mask = Image.new("L", small, 0)
+    draw = ImageDraw.Draw(mask)
+    for left, top, right, bottom in boxes:
+        if right <= left or bottom <= top:
+            continue
+        draw.rectangle(
+            (left * scale - pad, top * scale - pad, right * scale + pad, bottom * scale + pad),
+            fill=level,
+        )
+    mask = mask.filter(ImageFilter.GaussianBlur(pad / 2.0))
+    return mask.resize(size, Image.Resampling.BILINEAR)
+
+
+def apply_local_veil(
+    canvas: Image.Image,
+    color: Sequence[int],
+    alpha: float,
+    boxes: Iterable[tuple[int, int, int, int]],
+    feather: float,
+) -> Image.Image:
+    """A veil limited to the text area, feathered so it has no visible edge."""
+    if alpha <= 0:
+        return canvas
+    mask = make_feathered_box_mask(canvas.size, list(boxes), alpha, feather)
+    return apply_color_mask(canvas, color, mask)
+
+
 def ensure_accent_contrast(
     accent: Sequence[int],
     background_gray: float,

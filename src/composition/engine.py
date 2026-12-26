@@ -14,13 +14,14 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any, Iterable, Mapping, Sequence
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from src.composition import fonts as fontlib
 from src.composition.color import (
     RGB,
     adjust_luminance,
     apply_color_mask,
+    apply_local_veil,
     apply_uniform_veil,
     average_gray,
     blend_gray,
@@ -1450,6 +1451,16 @@ def _apply_base_treatment(
     scrim_color, _scrim_gray = _scrim_colors(tone)
     style = spec.scrim_style
     strength = max(0.0, min(1.0, strength))
+    if block is not None:
+        # Directional washes come from the side the block sits on, which can
+        # differ from its text alignment.
+        block_center = (block[0] + block[2]) / 2.0 / max(1, width)
+        if block_center < 0.4:
+            typo_align = "left"
+        elif block_center > 0.6:
+            typo_align = "right"
+        else:
+            typo_align = "center"
 
     if style == "minimal":
         base_color = scrim_color
@@ -1769,6 +1780,27 @@ def _prepare_background(
         ):
             text_color = standard
 
+    if block is not None:
+        # Darken or lighten only around the text block, never the whole image.
+        feather = 0.12 * min(canvas.size)
+        margin = 0.01 * min(canvas.size)
+        veil_boxes = [
+            (
+                int(min(block[0], *(b[0] for b in boxes)) - margin),
+                int(min(block[1], *(b[1] for b in boxes)) - margin),
+                int(max(block[2], *(b[2] for b in boxes)) + margin),
+                int(max(block[3], *(b[3] for b in boxes)) + margin),
+            )
+        ]
+
+        def veil(image: Image.Image, alpha: float) -> Image.Image:
+            return apply_local_veil(image, veil_color, alpha, veil_boxes, feather)
+
+    else:
+
+        def veil(image: Image.Image, alpha: float) -> Image.Image:
+            return apply_uniform_veil(image, veil_color, alpha)
+
     applied_veil = 0.0
     if contrast.enabled:
         worst = worst_case_gray(
@@ -1779,7 +1811,7 @@ def _prepare_background(
                 text_color, worst, veil_gray, target_ratio
             )
             if alpha > 0.0005:
-                canvas = apply_uniform_veil(canvas, veil_color, alpha)
+                canvas = veil(canvas, alpha)
                 applied_veil += alpha
             # Verify against the rendered result and nudge if needed.
             for _ in range(8):
@@ -1794,7 +1826,7 @@ def _prepare_background(
                     extra = max(0.0, 0.98 - applied_veil)
                 if extra <= 0.0005:
                     break
-                canvas = apply_uniform_veil(canvas, veil_color, extra)
+                canvas = veil(canvas, extra)
                 applied_veil += extra
     final_worst = worst_case_gray(
         canvas.convert("RGB"), boxes, for_light_text=(tone == "dark")
@@ -2050,13 +2082,15 @@ def _draw_foreground_frame(
     spec = plan.spec
     if spec.name != "futuristic":
         return
-    # HUD corner brackets around the content block, clamped inside safe area.
+    # HUD corner brackets around the content block. They sit in the margin
+    # outside the block (clamped to the canvas), so they never cover text.
     scale = min(plan.width, plan.height) / 1080.0
     pad = max(4.0, 22.0 * scale)
-    left = max(plan.safe.left, plan.block_rect[0] - pad)
-    top = max(plan.safe.top, plan.block_rect[1] - pad)
-    right = min(plan.safe.right, plan.block_rect[2] + pad)
-    bottom = min(plan.safe.bottom, plan.block_rect[3] + pad)
+    inset = max(2.0, 4.0 * scale)
+    left = max(inset, plan.block_rect[0] - pad)
+    top = max(inset, plan.block_rect[1] - pad)
+    right = min(plan.width - inset, plan.block_rect[2] + pad)
+    bottom = min(plan.height - inset, plan.block_rect[3] + pad)
     if right <= left or bottom <= top:
         return
     length = max(4.0, min(20.0 * scale, pad, (right - left) * 0.1, (bottom - top) * 0.18))
@@ -2074,10 +2108,10 @@ def _draw_foreground_frame(
     # bottom-right
     draw.line([(right - length, bottom), (right, bottom)], fill=color, width=thickness)
     draw.line([(right, bottom - length), (right, bottom)], fill=color, width=thickness)
-    # Small accent square in top-left corner.
+    # Small accent square on the top-left corner of the bracket.
     square = max(2.0, 5.0 * scale)
     draw.rectangle(
-        [left + square * 1.5, top + square * 1.5, left + square * 3.5, top + square * 3.5],
+        [left - square, top - square, left + square, top + square],
         fill=with_alpha(accent, 0.8),
     )
 
@@ -2221,7 +2255,9 @@ class CompositionEngine:
         if width <= 0 or height <= 0:
             raise ValueError("Resolution must be positive")
         if background.size != (width, height):
-            background = background.resize((width, height), Image.Resampling.LANCZOS)
+            background = ImageOps.fit(
+                background, (width, height), Image.Resampling.LANCZOS
+            )
         base_rgb = background.convert("RGB")
 
         spec = get_preset(preferences.preset)

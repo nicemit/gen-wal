@@ -1,11 +1,10 @@
 # Gen-Wal MCP Server
 
 Gen-Wal can expose its wallpaper and content services to AI agents through the
-official Python MCP SDK (`mcp>=2,<3`). The server is a thin, local stdio
-process: it validates transport-level input limits, delegates to
-`WallpaperService` and `ContentService`, and returns structured JSON results.
-It provides **20 tools** (13 wallpaper tools and 7 content tools) and **2
-resource templates**.
+Python MCP SDK (`mcp>=2,<3`). The server is a local stdio process: it
+validates transport-level input limits, delegates to `WallpaperService` and
+`ContentService`, and returns structured JSON results. It provides 20 tools
+(13 wallpaper tools and 7 content tools) and 2 resource templates.
 
 The MCP server and the CLI share the same catalog and services. A wallpaper
 created with `genwal run` or `genwal preview` has a catalog ID that works with
@@ -16,8 +15,8 @@ tests work without the `mcp` package.
 
 ## Install
 
-The installer asks `Install MCP support for AI agents? (OpenCode, Claude Code,
-etc.) [y/N]`. Answering `y` (or passing `--mcp`, or setting `GENWAL_MCP=1` for
+The installer asks `Install MCP support for AI agents such as OpenCode and
+Claude Code? [y/N]`. Answering `y` (or passing `--mcp`, or setting `GENWAL_MCP=1` for
 non-interactive installs) installs `requirements-mcp.txt` into
 `~/.gen-wal/venv`, verifies the SDK imports, and prints the OpenCode and Claude
 Code setup shown below. Declining installs no MCP dependencies. To add MCP
@@ -92,7 +91,7 @@ example:
 }
 ```
 
-## Design guarantees
+## Behavior
 
 - **Separated operations**: generation, preview, and composition never apply a
   wallpaper or mutate the desktop. Applying is an explicit `set_wallpaper`
@@ -132,7 +131,7 @@ example:
 | `reset_wallpaper_preferences` | Reset composition fields (`fields: ["position", "typography.item_size"]`) or every composition field to preset defaults. |
 | `list_presets` | List available composition presets and their visual settings. |
 | `get_current_background` | Read-only inspection of the active background, original source, effective source, ownership, capabilities, and desktop snapshot. Unsupported dynamic wallpaper plugins, remote sources, and missing backend capabilities return a structured error and are never modified. |
-| `compose_current_wallpaper` | Compose content over the current original background, save a new catalog wallpaper ID, and do not apply it. |
+| `compose_current_wallpaper` | Compose content over the current original background, save a new catalog wallpaper ID, and do not apply it. With `source_wallpaper_id`, compose over that catalog wallpaper's exact background and visual settings instead (see [Update an existing wallpaper](#update-an-existing-wallpapers-content)). |
 | `refresh_wallpaper` | Refresh an existing catalog wallpaper's exact saved content, palette, typography and layout over a new background. Accepts optional `background` and `display`; saves a new catalog ID with image/metadata resource URIs and never applies it. |
 
 ### Content tools
@@ -202,15 +201,41 @@ Background request kinds:
 
 ```json
 {"kind": "generated"}
+{"kind": "generated", "prompt": "fog over a pine valley at dawn", "style": "landscape"}
 {"kind": "image_provider", "image_provider": "mesh"}
 {"kind": "user_file", "path": "/absolute/path/wallpaper.png"}
 {"kind": "current_desktop"}
 ```
 
 `image_provider` is one of the procedural patterns `mesh`, `gradient`, `noise`,
-`flow`, `voronoi`, `aurora`, `waves`, `ribbons` or `reaction`. `generated` uses
-the configured default provider; if that is `ai` and no API key is set, it
-falls back to `mesh`, so pass an explicit `image_provider` to vary the pattern.
+`flow`, `voronoi`, `aurora`, `waves`, `ribbons` or `reaction`, or `ai`.
+`generated` without a prompt uses the configured default provider; if that is
+`ai` and it is unavailable, it falls back to `mesh` and records the reason in
+`background.generation.fallback`.
+
+A `prompt` (alias `description`, at most 600 characters) requests an AI image
+of that scene. It describes only the visual scene: Gen-Wal expands it with
+lighting, depth, palette, aspect ratio, and negative space where the text will
+sit, and always asks for background art without text or logos. The wallpaper's
+own goals, reminders and title must not appear in it (`ContentError`). Optional
+fields: `style` (`landscape`, `architecture`, `abstract`, `scifi`, `minimal`),
+`backend` (`openrouter`, `pollinations`, `openai`, `openai_compatible`,
+`ollama`) and `model`. Without `backend` the provider configured with
+`genwal ai provider` is used; MCP has no provider settings or credentials of
+its own, and a `backend` override uses that provider's key from the same
+config file. With an explicit prompt a provider failure is returned as
+`image_provider_unavailable` or `image_generation_failed`, never a silent
+fallback. The error's `details` name the `provider` and the `reason`, such as
+`no OpenRouter API key is configured. Add one with: genwal ai key set
+--provider openrouter`; keys are removed from every message. The result's `background.generation` records the backend, model,
+expanded prompt, seed, request size and any limitations; the image itself is
+kept as `background.png` in the catalog entry, so revisions and refreshes reuse
+it without regenerating. See [AI_SETUP.md](AI_SETUP.md).
+
+For `user_file` and `current_desktop` photographs, when no horizontal position
+or alignment is given, Gen-Wal measures detail on each side of the image and
+moves the text block to the calmer side; the decision is recorded in
+`background.placement`. Explicit positioning always wins.
 
 Image files must be local JPEG, PNG, or WEBP files within the size and pixel
 limits (50 MiB / 50 megapixels). Remote image URLs are rejected.
@@ -254,6 +279,42 @@ Both templates validate the wallpaper ID and require an existing catalog entry.
 4. `set_wallpaper` with that `wallpaper_id` to apply it.
 5. `unset_wallpaper` to restore the captured original background.
 
+### Describe a wallpaper in natural language
+
+A user asks: "make me a wallpaper of a misty Nordic fjord with my three goals
+for this week on the right, and put it on my desktop".
+
+1. `get_display_info` for the native resolution (or pass `display`).
+2. `create_wallpaper` with the user's exact items, the layout, and a visual
+   description only:
+
+   ```json
+   {
+     "title": "This week",
+     "items": ["Finish the grant draft", "Two long runs", "Call the landlord"],
+     "preset": "editorial",
+     "preferences": {"position": {"horizontal": "right"}},
+     "background": {"kind": "generated", "prompt": "misty Nordic fjord at blue hour, still water", "style": "landscape"}
+   }
+   ```
+
+   Gen-Wal builds the prompt (asking for calm space on the right), generates
+   the background, renders the items exactly with Pillow, and catalogs the
+   result without applying it.
+3. `preview_wallpaper` with the returned `wallpaper_id` and show it.
+4. `set_wallpaper` only when the user asks to apply it.
+
+To change the text later without generating a new picture, use
+`compose_current_wallpaper` with `source_wallpaper_id`.
+
+### Use an image the agent generated itself
+
+An agent with its own image tool can save the picture locally (for example
+`~/Pictures/fjord.png`) and pass `{"kind": "user_file", "path": "..."}`. Gen-Wal
+validates the file (local JPEG, PNG or WEBP within the limits), composes the
+text and catalogs it. No Gen-Wal API key is involved. Do not put the user's
+content into the image prompt you give your own tool either.
+
 ### Saved content
 
 1. Use the content tools (`list_content`, `add_content`, `update_content`,
@@ -270,6 +331,37 @@ Both templates validate the wallpaper ID and require an existing catalog entry.
 3. `set_wallpaper` with the new ID when ready.
 4. Future `compose_current_wallpaper` calls continue to use the original
    background, even while a Gen-Wal composition is active.
+
+### Update an existing wallpaper's content
+
+1. `get_wallpaper` (no ID) to find the active `wallpaper_id`, or pass a
+   catalog ID to inspect it.
+2. Edit content with `update_content` (or the other content tools).
+3. `compose_current_wallpaper` with `source_wallpaper_id` set to that ID. The
+   source is the template: its exact pre-text background, seed, palette
+   snapshot, preset, typography, position, spacing, margins, safe areas,
+   resolution, render context and display are reused, and nothing is fetched
+   or regenerated. Content comes from saved content, or from `title`/`items`/
+   `types` to change only this wallpaper without touching `content.json`.
+   `preset`, `preferences`, `width`/`height`/`resolution` and `display` cannot
+   be combined with `source_wallpaper_id`.
+4. Optionally `preview_wallpaper` with the new ID, then `set_wallpaper` to
+   apply it. The source entry is never modified, so `set_wallpaper` with the
+   old ID rolls back.
+
+The new entry records `revision_of` (the source ID) and `revision`
+(`content_source`, `content_changed`, `layout_reused`, `background_preserved`,
+`background_snapshot`, `seed`). Unchanged content replays the source layout
+exactly; changed content keeps the source's style (tone, text and accent
+colors) and lays the new text out with the same composition settings.
+
+The exact background comes from the catalog: procedural and image-provider
+backgrounds are stored losslessly as `background.png` in the entry directory,
+and local file backgrounds (desktop or user file) are referenced by path and
+SHA-256. A missing or changed background is reported as
+`source_background_changed`; entries with procedural backgrounds created
+before background snapshots existed report `source_background_unavailable`
+(use `refresh_wallpaper` or `create_wallpaper` for those).
 
 ### Background-only refresh
 
@@ -338,7 +430,13 @@ background-only refresh operation manually. See [AUTOMATION.md](AUTOMATION.md).
   backgrounds are validated read-only and never modified.
 - **Secrets stay private**: `get_wallpaper_preferences` and preference writes
   never expose or modify `ai`, LLM, Hugging Face, or provider secrets. Provider
-  option values are not returned by `list_content_sources`.
+  option values are not returned by `list_content_sources`. Error messages and
+  `background.generation` never contain API keys. Keys are managed only with
+  `genwal ai key set|remove` in a terminal.
+- **One configuration**: the MCP server reads `~/.config/genwal/config.json`,
+  the same file as the CLI and the daily timer. It does not read API keys or
+  provider selection from environment variables, so the `env` block of an
+  agent's MCP entry needs no credentials.
 - **Personal content stays local**: saved and transient content is rendered
   locally by the composition engine. Personal content is never included in
   provider environment signals or sent to external image generation. With

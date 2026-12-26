@@ -1,71 +1,97 @@
+import math
+import random
+
 import numpy as np
 from PIL import Image
-import random
+
+from src.color.tones import mix, parse_rgb, tone
 from src.providers.base import ImageProvider, register_provider
 
+
+def _smooth_noise(rng: random.Random, xs: np.ndarray, cells: int) -> np.ndarray:
+    """1-D value noise in [0, 1] with *cells* control points across *xs*."""
+    points = np.array([rng.random() for _ in range(cells + 1)], np.float32)
+    grid = np.linspace(xs.min(), xs.max(), cells + 1)
+    values = np.interp(xs, grid, points)
+    return values
+
+
 class AuroraImageProvider(ImageProvider):
+    """Curtains of aurora light over a dark horizon under a starfield."""
+
     def __init__(self, config):
         pass
-        
+
     @classmethod
     def name(cls):
         return "aurora"
-        
+
     def generate(self, seed: int, env: dict, theme_hints: dict, width: int = 1920, height: int = 1080) -> Image.Image:
         rng = random.Random(seed)
-        
         palette = env.get("palette", {})
-        bg_hex = palette.get("background", "#0d1117")
-        accent_hex = palette.get("accent", "#58a6ff")
-        sec_hex = palette.get("secondary", "#21262d")
-        
-        def hex_to_rgb(h):
-            h = h.lstrip('#')
-            return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
-            
-        bg_col = hex_to_rgb(bg_hex)
-        accent_col = hex_to_rgb(accent_hex)
-        sec_col = hex_to_rgb(sec_hex)
-        
-        # Blend an intermediate color
-        third_col = (
-            int((bg_col[0] + accent_col[0]) / 2),
-            int((bg_col[1] + accent_col[1]) / 2),
-            int((bg_col[2] + accent_col[2]) / 2)
+        bg = parse_rgb(palette.get("background"), "#0d1117")
+        accent = parse_rgb(palette.get("accent"), "#58e6b0")
+        secondary = parse_rgb(palette.get("secondary"), "#7a5cff")
+
+        # Work at half resolution: the light has no detail finer than that.
+        w = max(64, width // 2)
+        h = max(36, height // 2)
+        aspect = w / h
+        xs = np.linspace(0.0, aspect, w, dtype=np.float32)
+        ys = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+
+        sky_top = np.array(tone(bg, 0.035, 0.55), np.float32)
+        sky_low = np.array(tone(mix(bg, secondary, 0.4), 0.075, 0.45), np.float32)
+        t = ys ** 1.3
+        canvas = sky_top * (1 - t)[..., None] + sky_low * t[..., None]
+        canvas = np.broadcast_to(canvas, (h, w, 3)).copy()
+
+        star_rng = np.random.default_rng(rng.getrandbits(32))
+        count = int(w * h / 700)
+        sx = star_rng.integers(0, w, count)
+        sy = star_rng.integers(0, int(h * 0.75), count)
+        brightness = star_rng.random(count) ** 3 * 150
+        canvas[sy, sx] += brightness[:, None]
+
+        low_colour = np.array(tone(accent, 0.58, 0.85), np.float32)
+        high_colour = np.array(tone(secondary, 0.52, 0.8), np.float32)
+        light = np.zeros((h, w, 3), np.float32)
+        for _ in range(rng.randint(2, 3)):
+            base = rng.uniform(0.48, 0.66)
+            phase_a, phase_b = rng.uniform(0, math.tau), rng.uniform(0, math.tau)
+            baseline = (
+                base
+                + 0.07 * np.sin(xs * rng.uniform(0.6, 1.3) + phase_a)
+                + 0.025 * np.sin(xs * rng.uniform(2.5, 4.0) + phase_b)
+            )
+            reach = rng.uniform(0.22, 0.4)
+            rays = 0.62 + 0.38 * _smooth_noise(rng, xs, rng.randint(45, 80)) ** 1.4
+            reach_x = reach * (0.55 + 0.7 * _smooth_noise(rng, xs, rng.randint(14, 24)))
+            envelope = 0.2 + 0.8 * _smooth_noise(rng, xs, rng.randint(3, 6)) ** 1.3
+            above = baseline[None, :] - ys
+            curtain = np.where(
+                above >= 0,
+                np.exp(-above / (reach_x[None, :] * 0.42)),
+                np.exp(-(above / 0.035) ** 2),
+            )
+            strength = curtain * (rays * envelope)[None, :] * rng.uniform(0.55, 0.85)
+            blend = np.clip(above / reach, 0.0, 1.0)[..., None]
+            colour = low_colour * (1 - blend) + high_colour * blend
+            light += strength[..., None] * colour
+        canvas += light * 0.9
+
+        ridge_x = xs
+        ridge = 0.88 - 0.035 * (
+            np.sin(ridge_x * 1.7 + rng.uniform(0, math.tau))
+            + 0.5 * np.sin(ridge_x * 4.3 + rng.uniform(0, math.tau))
+            + 0.25 * np.sin(ridge_x * 9.1 + rng.uniform(0, math.tau))
         )
-        
-        colors = [accent_col, sec_col, third_col]
+        land = np.clip((ys - ridge[None, :]) * h + 0.5, 0.0, 1.0)
+        ground = np.array(tone(bg, 0.025, 0.4), np.float32)
+        canvas += (ground - canvas) * land[..., None]
 
-        # Soft colour fields in normalised coordinates, so the composition is
-        # the same at every resolution. Fields are evaluated on a coarse grid
-        # and upscaled; they contain no detail finer than the grid.
-        num_blobs = rng.randint(3, 6)
-        aspect = width / height
-        blobs = []
-        for _ in range(num_blobs):
-            blobs.append((
-                rng.uniform(-0.15, 1.15) * aspect,
-                rng.uniform(-0.15, 1.15),
-                rng.uniform(0.25, 0.5),
-                rng.choice(colors),
-            ))
+        image = Image.fromarray(np.clip(canvas + 0.5, 0, 255).astype(np.uint8), "RGB")
+        return image.resize((width, height), Image.Resampling.BICUBIC)
 
-        grid_h = max(2, min(height, 270))
-        grid_w = max(2, round(grid_h * aspect))
-        ys = np.linspace(0.0, 1.0, grid_h, dtype=np.float32)[:, None]
-        xs = np.linspace(0.0, aspect, grid_w, dtype=np.float32)[None, :]
-        base_weight = 0.04
-        total = np.full((grid_h, grid_w), base_weight, dtype=np.float32)
-        rgb = np.array(bg_col, dtype=np.float32) * total[..., None]
-        for bx, by, radius, col in blobs:
-            # Squared falloff keeps each field's own hue instead of averaging
-            # everything into one mid-tone.
-            weight = np.exp(-((xs - bx) ** 2 + (ys - by) ** 2) / (radius * radius))
-            total += weight
-            rgb += weight[..., None] * np.array(col, dtype=np.float32)
-        rgb /= total[..., None]
-
-        img = Image.fromarray(np.clip(rgb + 0.5, 0, 255).astype(np.uint8), "RGB")
-        return img.resize((width, height), Image.Resampling.BICUBIC)
 
 register_provider('image', AuroraImageProvider)

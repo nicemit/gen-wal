@@ -39,8 +39,18 @@ def ensure_provider_dirs():
     os.makedirs(os.path.join(PROVIDERS_DIR, 'palettes'), exist_ok=True)
     os.makedirs(os.path.join(PROVIDERS_DIR, 'quotes'), exist_ok=True)
 
+def secure_config_permissions():
+    """The config holds provider API keys: keep it private to the user."""
+    for path, mode in ((CONFIG_DIR, 0o700), (CONFIG_PATH, 0o600), (CONFIG_PATH + ".lock", 0o600)):
+        try:
+            if os.path.exists(path) and (os.stat(path).st_mode & 0o777) != mode:
+                os.chmod(path, mode)
+        except OSError:
+            pass
+
 def ensure_xdg_dirs():
-    os.makedirs(CONFIG_DIR, exist_ok=True)
+    os.makedirs(CONFIG_DIR, mode=0o700, exist_ok=True)
+    secure_config_permissions()
     os.makedirs(THEMES_DIR, exist_ok=True)
     os.makedirs(HISTORY_DIR, exist_ok=True)
     os.makedirs(STATE_DIR, exist_ok=True)
@@ -71,6 +81,7 @@ def save_config(config):
     ensure_xdg_dirs()
     with _config_lock():
         atomic_write_json(CONFIG_PATH, config)
+    secure_config_permissions()
     return True
 
 def mutate_config(mutator):
@@ -85,7 +96,8 @@ def mutate_config(mutator):
         config = _read_config_unlocked()
         result = mutator(config)
         atomic_write_json(CONFIG_PATH, config)
-        return result
+    secure_config_permissions()
+    return result
 
 def update_config(key, value):
     ensure_xdg_dirs()

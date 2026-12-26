@@ -1,65 +1,55 @@
 # Gen-Wal
 
-![Python Version](https://img.shields.io/badge/python-3.10%2B-blue?style=for-the-badge&logo=python&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)
-![Website](https://img.shields.io/badge/website-gen--wal.carboralabs.com-3b82f6?style=for-the-badge)
+See your list of things on something you see every day.
 
-**Gen-Wal is a Linux desktop wallpaper composition system that keeps your personal
-goals, reminders and intentions visible through your desktop wallpaper.**
+Your desktop wallpaper.
+
+Gen-Wal puts your goals, reminders and things you want to keep in mind right
+on your Linux desktop wallpaper.
+
+No app to open. No notifications to dismiss. Just a little reminder, where you
+see it every day.
 
 Website and documentation: **https://gen-wal.carboralabs.com**
 
-> You already look at your desktop all day. Gen-Wal makes it quietly show what
-> you decided matters.
+Gen-Wal is an experiment I'm building for myself. I wanted a simple way to
+keep the things that matter visible, instead of tucked away in another app or
+forgotten in a list. So I started putting them on my wallpaper. It's still
+evolving, and I'm sharing it in case someone else finds it useful too.
 
-There is nothing to click, nothing to dismiss and no notification to answer.
-Gen-Wal composes your own content onto a wallpaper, applies it safely, and can
-restore your original desktop exactly as it was.
+Gen-Wal does not replace a task manager, notes application or productivity
+system. It makes information from your existing lists visible on your desktop
+wallpaper. Goals, reminders and intentions are examples of things people might
+want to keep visible. The `done` flag only changes how an item is displayed.
 
----
-
-## Highlights
-
-- **Generic content documents.** Goals, reminders, intentions, quotes or any
-  custom type, with a display-only `done` flag. Content is stored separately
-  from presentation and can be combined from multiple content sources.
-- **Multiple background sources.** Procedural image providers (`mesh`,
-  `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`,
-  `reaction`), optional AI image backends, a local image file, or your current
-  desktop wallpaper.
-- **Five composition presets.** `minimal`, `editorial`, `artistic`,
-  `futuristic` and `photography`, with adaptive typography, configurable
-  position, sizes, margins, spacing and columns, safe areas and automatic
-  contrast.
-- **Works without an API key.** Local generated backgrounds and bundled quotes
-  by default; AI quotes and images are optional.
-- **Exact text rendering.** All text is rendered locally with Pillow. It is
-  never drawn by an image model, so wording is exact and personal content stays
-  local.
-- **KDE Plasma and GNOME backends** with explicit capability detection.
-  Unsupported operations return structured errors instead of approximations.
-- **Safe application and restoration.** Gen-Wal records the complete original
-  wallpaper configuration before applying, and `genwal unset` restores it only
-  while Gen-Wal's wallpaper is still active.
-- **Wallpaper catalog with stable IDs.** Every generated, previewed, composed or
-  refreshed wallpaper gets a `wp_…` ID. Generation, preview and application are
-  separate steps.
-- **Background-only refresh.** Re-render a wallpaper's exact saved content,
-  palette, typography and layout over a new background.
-- **Scheduled change detection.** An optional systemd user timer detects
-  external wallpaper changes and recomposes after a delay.
-- **Optional stdio MCP server** with 20 tools and 2 resource templates for AI
-  agents, installed only if you ask for it.
-- **One service layer.** The CLI and the MCP server share the same catalog and
-  application services, so IDs created in one work in the other.
+There are no accounts, analytics or tracking.
 
 ---
 
-## What Gen-Wal is not
+## What it does
 
-- Not a task manager. `done` only changes how an item is displayed.
-- Not a notification system or a dashboard.
-- Not a cloud service. There are no accounts, analytics or tracking.
+Gen-Wal keeps a list and draws it onto a wallpaper.
+
+- Stores goals, reminders, intentions, quotes or custom items in local JSON.
+  Several content sources can be combined in order.
+- Uses a procedural background, a local image, the current desktop wallpaper,
+  or an optional image-generation provider.
+- Offers five composition presets: `minimal`, `editorial`, `artistic`,
+  `futuristic` and `photography`. Position, type size, spacing, margins and
+  safe areas can be changed.
+- Renders all text locally with Pillow, so the wording on the wallpaper is
+  exact.
+- Supports KDE Plasma and GNOME. `genwal unset` restores the original
+  wallpaper while Gen-Wal's wallpaper is still active.
+- Works from the `genwal` CLI, and optionally from AI agents through MCP.
+- Can run on a daily timer, and can recompose saved content when the desktop
+  wallpaper is changed outside Gen-Wal.
+
+Works without an API key. AI quotes and images are optional.
+
+The website is a short overview. Installation, configuration and the full
+command and MCP references are below and in the
+[documentation](https://gen-wal.carboralabs.com/documentation.html).
 
 ---
 
@@ -94,13 +84,20 @@ one by default, and never an unreleased branch. It:
    3.10+ and its `venv` module yourself first. Git is not needed.
 3. Unpacks the release to `~/.gen-wal`, creates (or reuses) the virtual
    environment at `~/.gen-wal/venv` and installs `requirements.txt`.
-4. Creates `~/.config/genwal/config.json` and the starter goals document at
-   `~/.local/share/genwal/content.json` on first install. Existing configuration
-   is kept on upgrades.
-5. Asks three questions: the daily refresh time, an optional OpenRouter API key
-   (press Enter to skip; Gen-Wal works fully without one), and
-   `Install MCP support for AI agents? (OpenCode, Claude Code, etc.) [y/N]`.
-6. Installs a systemd user service and a daily timer (`gen-wal.timer`).
+4. Creates `~/.config/genwal/config.json` (mode `0600`, directory `0700`) and
+   the starter goals document at `~/.local/share/genwal/content.json` on first
+   install. Existing configuration, provider choice and API keys are kept on
+   upgrades.
+5. Asks up to three questions:
+   `Install MCP support for AI agents such as OpenCode and Claude Code? [y/N]`,
+   which image provider to use (1. OpenRouter, the default; 2. Pollinations;
+   3. local procedural backgrounds), and that provider's API key. The key is
+   typed without echo and stored only in `config.json`. Press Enter to skip it
+   and add it later with `genwal ai key set`. Pollinations works without a key
+   on its rate-limited free tier.
+6. Installs a systemd user service and a daily timer (`gen-wal.timer`) at
+   06:30, or your existing time on upgrades. Change it later with
+   `genwal schedule set HH:MM`.
 7. Installs the `genwal` command to `~/.local/bin` and bash completion.
 
 Options (pass them after `bash -s --`):
@@ -108,19 +105,23 @@ Options (pass them after `bash -s --`):
 ```bash
 curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --version 2.0.0   # a specific release
 curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp             # include MCP support
-curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --yes --no-mcp --schedule 07:00
+curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --yes --no-mcp --provider pollinations
 ```
 
 | Option | Environment variable | Meaning |
 | :--- | :--- | :--- |
 | `--version X` | `GENWAL_VERSION` | Install release `X` instead of the latest stable release |
 | `--mcp` / `--no-mcp` | `GENWAL_MCP=1` / `0` | Install (or skip) optional MCP support without asking |
+| `--provider NAME` | | Image provider: `openrouter` (default), `pollinations` or `local` |
 | `--schedule HH:MM` | `GENWAL_SCHEDULE` | Daily refresh time (default `06:30`, or the current schedule) |
 | `--yes`, `--non-interactive` | `GENWAL_NONINTERACTIVE=1` | Never prompt; use options and defaults |
-| | `OPENROUTER_API_KEY` | Enable AI quotes and images with this key |
 
-Without a terminal (for example in CI), the installer runs non-interactively
-and skips MCP unless `--mcp` or `GENWAL_MCP=1` is given. To update, run the same
+API keys are never taken from options or environment variables. Add them in
+the installer prompt or later with `genwal ai key set --provider NAME`.
+
+Without a terminal (for example in CI), the installer runs non-interactively:
+OpenRouter is selected without a key on a fresh install, and MCP is skipped
+unless `--mcp` or `GENWAL_MCP=1` is given. To update, run the same
 command again. To uninstall, run `genwal uninstall`. `genwal --version` prints
 the installed version.
 
@@ -270,6 +271,7 @@ writes the familiar history file to `~/.cache/genwal/history/`, and
 genwal history                     # History files, with catalog IDs where available
 genwal history apply <N>           # Re-apply a history entry
 genwal refresh <wallpaper_id>      # Same content and layout over the current background (never applies)
+genwal compose --from <wallpaper_id>  # Updated content over that wallpaper's exact background (never applies)
 genwal unset                       # Restore the original desktop wallpaper
 ```
 
@@ -306,22 +308,33 @@ Gen-Wal is local-first:
 
 - Procedural backgrounds, content storage, composition and text rendering all
   run locally.
-- No API key is needed. By default Gen-Wal uses the local `mesh` background
-  generator and the bundled quotes (`image_provider: "mesh"`,
-  `quote_provider: "csv"`). Content, composition, catalog, refresh,
-  auto-compose, restore and the MCP server all work without a key.
-- AI is opt-in: `genwal ai enable --key sk-or-...` switches quotes and images
-  to OpenRouter (or `--backend openai|openai_compatible|ollama`),
-  `genwal ai status` shows the current state and `genwal ai disable` switches
-  back. If AI is selected but no key is available, Gen-Wal uses the local
-  providers without contacting the service; if a request fails it falls back
-  the same way.
-- Your content is never placed in AI prompts or sent to image generation. With
-  content sources configured, the AI quote provider is not called.
-- Supported AI backends: `openrouter` (text and images), `openai` (text and
-  images), `openai_compatible` (local servers such as LM Studio; text and
-  images) and `ollama` (images). `gemini` and `anthropic` are placeholders that
-  are not implemented.
+- **OpenRouter** is the default image provider. **Pollinations** is the
+  alternative; it works without a key on a free tier (1024 px, a small
+  watermark, about one image per 45 s) or with a key at up to 2048 px.
+  **Local procedural** backgrounds need no network or key. OpenAI,
+  OpenAI-compatible servers (such as LM Studio) and Ollama use the same
+  adapter interface.
+- Choose the provider during installation or at any time:
+
+  ```bash
+  genwal ai status                            # provider, key state, problems; never shows keys
+  genwal ai configure                         # choose a provider and enter its key
+  genwal ai provider openrouter|pollinations|local
+  genwal ai key set --provider openrouter     # prompted without echo
+  genwal ai key remove --provider openrouter
+  ```
+
+  Each provider keeps its own key, so switching never loses one.
+- Provider selection and keys live only in `~/.config/genwal/config.json`
+  (`ai.backend`, `ai.providers.<name>.api_key`). Environment variables such as
+  `OPENROUTER_API_KEY` are not read. The CLI, the daily timer and the MCP
+  server share this file.
+- If the selected provider has no key, the daily run uses a local background
+  and records why in the catalog. An explicit AI background request returns
+  an error naming the provider and the missing key. Gen-Wal never switches
+  to a different provider on its own.
+- Your content is never placed in AI prompts or sent to image generation. All
+  text is rendered locally after the background is created.
 
 See [docs/AI_SETUP.md](docs/AI_SETUP.md).
 
@@ -357,6 +370,7 @@ genwal run [--preset NAME]                     # Render, catalog and apply
 genwal preview [--provider NAME] [--preset NAME]  # Render and catalog; never applies
 genwal unset                                   # Restore the original desktop wallpaper
 genwal refresh <wallpaper_id> [--display SEL] [--json]  # Background-only refresh; never applies
+genwal compose [--from ID] [--display SEL] [--json]     # Compose saved content; --from keeps ID's exact background and settings
 genwal history [list]                          # History files with catalog IDs
 genwal history apply <N>                       # Re-apply a history entry
 
@@ -365,7 +379,9 @@ genwal content list|get|add|update|done|remove|resolve|providers|init|path|enabl
 genwal composition show|set KEY VALUE|reset [FIELD...]|options
 
 # Optional AI
-genwal ai status|enable [--key KEY] [--backend NAME]|disable [--forget-key]
+genwal ai status|configure|enable|disable
+genwal ai provider openrouter|pollinations|local
+genwal ai key set|remove --provider NAME        # key prompted without echo
 
 # Automation
 genwal auto-compose status|enable|disable|check   # alias: genwal automation

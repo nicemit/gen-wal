@@ -56,6 +56,21 @@ PREFERENCE_OVERRIDES_DESCRIPTION = (
 BACKGROUND_PATTERNS = (
     "mesh, gradient, noise, flow, voronoi, aurora, waves, ribbons, reaction"
 )
+BACKGROUND_DESCRIPTION = (
+    "Background request. AI image from a short visual description: "
+    "{kind:'generated',prompt:'misty Japanese cedar forest at dawn',"
+    "style?:'landscape|architecture|abstract|scifi|minimal',"
+    "backend?:'openrouter|pollinations|openai|openai_compatible|ollama',model?:<id>}; "
+    "Gen-Wal expands the description, reserves negative space where the text "
+    "goes and asks for no text in the image. Describe only the scene, never "
+    "the user's goals or reminders. The result's background.generation records "
+    "backend, model and prompt; an explicit prompt fails instead of silently "
+    "falling back. Other kinds: {kind:'generated'} (configured image provider), "
+    "{kind:'image_provider',image_provider:<name>} for a procedural pattern ("
+    + BACKGROUND_PATTERNS
+    + "), {kind:'user_file',path:'/abs/image.png'} for any local JPEG/PNG/WEBP "
+    "(including an image you generated yourself), or {kind:'current_desktop'}"
+)
 LENGTH_DESCRIPTION = (
     "number = reference px on a 1080p canvas (adapted to the display), "
     "'<n>px' = exact pixels, '<n>%' = percent of the canvas"
@@ -484,7 +499,8 @@ def create_server(
             except ContentPlanError as exc:
                 return _error_payload(exc.code, exc.message)
             except BackgroundError as exc:
-                return _error_payload(exc.code, exc.message)
+                extra = {"details": exc.details} if getattr(exc, "details", None) else {}
+                return _error_payload(exc.code, exc.message, **extra)
             except ContentError as exc:
                 message = str(exc)
                 code = (
@@ -654,16 +670,7 @@ def create_server(
         ] = None,
         background: Annotated[
             dict[str, Any] | None,
-            Field(
-                description=(
-                    "Background request: {kind:'generated'} (uses the configured "
-                    "image provider; 'ai' without an API key falls back to 'mesh'), "
-                    "{kind:'image_provider',image_provider:<name>} where name is a "
-                    "procedural pattern: " + BACKGROUND_PATTERNS + ", "
-                    "{kind:'user_file',path:'/abs/image.png'} or "
-                    "{kind:'current_desktop'}"
-                )
-            ),
+            Field(description=BACKGROUND_DESCRIPTION),
         ] = None,
         width: Annotated[
             int | None, Field(description="Explicit canvas width in pixels")
@@ -743,7 +750,7 @@ def create_server(
         ] = None,
         background: Annotated[
             dict[str, Any] | None,
-            Field(description="Background request object"),
+            Field(description=BACKGROUND_DESCRIPTION),
         ] = None,
         width: Annotated[
             int | None, Field(description="Explicit canvas width")
@@ -1260,12 +1267,33 @@ def create_server(
         display: Annotated[
             str | None, Field(description="Optional display selector")
         ] = None,
+        source_wallpaper_id: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional catalog wallpaper ID (wp_<16 hex>) to use as the "
+                    "template: its exact background, seed, palette, preset, "
+                    "typography, layout, resolution and display are kept and "
+                    "only the content is rendered again (saved content, or the "
+                    "transient title/items/types override). Cannot be combined "
+                    "with preset, preferences, width/height/resolution or display"
+                )
+            ),
+        ] = None,
     ) -> dict:
         """Compose configured content over the current original background.
 
-        Saves a new wallpaper ID and never applies it automatically. Repeated
-        composition always uses the original background, never Gen-Wal output.
+        With source_wallpaper_id, compose over that catalog wallpaper's exact
+        original background and visual settings instead, e.g. after
+        update_content. Saves a new wallpaper ID linked by revision_of, never
+        changes the source and never applies it; use set_wallpaper to apply.
+        Composition never uses Gen-Wal output as a background.
         """
+        checked_source = (
+            _check_wallpaper_id(source_wallpaper_id)
+            if source_wallpaper_id is not None
+            else None
+        )
         mode, transient = _prepare_content_request(
             title=title, items=items, types=types, content_mode=content_mode
         )
@@ -1286,6 +1314,7 @@ def create_server(
             preferences=checked_preferences,
             resolution=checked_resolution,
             display=display,
+            source_wallpaper_id=checked_source,
             log=False,
         )
         entry = service.get_wallpaper(composed.wallpaper_id)
@@ -1298,6 +1327,9 @@ def create_server(
                 "message": composed.message,
             }
         )
+        if checked_source is not None:
+            payload["revision_of"] = composed.source_wallpaper_id
+            payload["revision"] = dict(composed.revision)
         return payload
 
     @server.tool(structured_output=True)
@@ -1319,8 +1351,9 @@ def create_server(
                     "Optional new background request. Defaults to the current "
                     "original desktop background. Same forms as create_wallpaper: "
                     "{kind:'current_desktop'}, {kind:'user_file',path:...}, "
-                    "{kind:'generated'}, or {kind:'image_provider',image_provider:...} "
-                    "with one of: " + BACKGROUND_PATTERNS
+                    "{kind:'generated',prompt?:...} for a new AI image, or "
+                    "{kind:'image_provider',image_provider:...} with one of: "
+                    + BACKGROUND_PATTERNS
                 )
             ),
         ] = None,

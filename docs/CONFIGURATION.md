@@ -1,8 +1,11 @@
 # Gen-Wal Configuration Guide
 
+Gen-Wal stores its settings in `~/.config/genwal/config.json`. This guide lists
+the options and the CLI commands that read and change them.
+
 ## Quick Setup
 
-Use the CLI to inspect and modify your configuration without ever opening a file:
+Use the CLI to inspect and change configuration:
 
 ```bash
 genwal config get              # Print entire active config as JSON
@@ -68,11 +71,15 @@ can be run manually). There is no long-running daemon. Each run:
 | `automation` | Scheduled auto-compose | see [Background composition and auto-compose](#background-composition-and-auto-compose) | disabled |
 | `wallpaper_backend` | Desktop backend override | `auto`, `kde`, `gnome` | `auto` |
 
-Defaults are the values in `config.example.json`, which the installer copies.
-Gen-Wal needs no API key: the defaults use the local `mesh` generator and the
-bundled quotes. Run `genwal ai enable --key <key>` to switch to the `ai`
-providers. If an `ai` provider is selected without a key, Gen-Wal uses `mesh`
-and `csv` without contacting the AI service.
+Defaults are the values in `config.example.json`, which the installer copies
+(mode `0600`, in a `0700` directory). A fresh config selects OpenRouter as the
+image provider (`image_provider: "ai"`, `ai.backend: "openrouter"`) and the
+bundled quotes. Until an OpenRouter key is added with `genwal ai key set
+--provider openrouter`, scheduled runs use the local `mesh` background and
+record that in the catalog; explicit AI background requests return an error.
+`genwal ai provider local` switches to local backgrounds only. This file is the
+only source of provider selection and API keys; environment variables are not
+read. See [AI_SETUP.md](AI_SETUP.md).
 
 Composition lengths: a number is reference pixels on a 1080p display (adapted
 to the actual display), `"40px"` is exact pixels and `"5%"` is a percentage of
@@ -117,7 +124,7 @@ displays.
 
 | Provider | Description |
 |---|---|
-| `mesh` | Mesh gradients (fallback for failed AI requests) |
+| `mesh` | Deep tonal colour fields (fallback for unattended runs when the AI provider is unavailable) |
 | `gradient` | Smooth linear/radial gradients |
 | `noise` | Configurable geometric noise patterns |
 | `flow` | Abstract vector field generative art |
@@ -131,12 +138,36 @@ displays.
 
 | Provider | Description |
 |---|---|
-| `ai` | AI-generated background via the `ai.backend` (`openrouter` by default; also `openai`, `openai_compatible`, `ollama`). See [AI_SETUP.md](AI_SETUP.md). |
+| `ai` | AI-generated background from the provider in `ai.backend`: `openrouter` (default), `pollinations`, `openai`, `openai_compatible` or `ollama`. See [AI_SETUP.md](AI_SETUP.md). |
 
-Switch providers: `genwal config set image_provider voronoi`
+Switch providers with the CLI; stored keys of every provider are kept:
 
-The AI prompt is built from the palette and theme hints only. Your content is
-never included; all text is rendered locally afterwards.
+```bash
+genwal ai provider openrouter            # or pollinations, openai, openai_compatible, ollama
+genwal ai provider local                 # local procedural backgrounds
+genwal config set image_provider voronoi # a specific local pattern
+```
+
+Provider keys and settings live in `ai.providers.<name>`:
+
+```json
+"image_provider": "ai",
+"ai": {
+  "backend": "openrouter",
+  "providers": {
+    "openrouter": {"api_key": "<set with genwal ai key set>", "image_model": "bytedance-seed/seedream-5-0-flash"},
+    "pollinations": {"image_model": "flux"}
+  }
+}
+```
+
+Manage keys with `genwal ai key set --provider NAME` (prompted without echo, or
+`--stdin`) and `genwal ai key remove --provider NAME`. `genwal config get` shows
+stored keys as `<hidden>`, and `genwal config set` refuses `api_key` fields.
+
+The AI prompt is built from the visual description, style, canvas shape and
+text placement only. Your content is never included; all text is rendered
+locally afterwards.
 
 ### Noise Provider Settings
 
@@ -171,25 +202,17 @@ CSV format: one quote per line.
 ### AI (OpenRouter by default)
 
 ```bash
-genwal ai enable --key sk-or-...    # stores the key, picks a free model, sets quote_provider/image_provider to ai
-genwal ai enable --quotes-only      # AI quotes only (key from OPENROUTER_API_KEY)
+genwal ai key set --provider openrouter   # prompted without echo
+genwal ai enable                          # picks a free model, sets quote_provider/image_provider to ai
+genwal ai enable --quotes-only            # AI quotes only
 genwal ai status
-genwal ai disable [--forget-key]    # back to csv/mesh
+genwal ai disable [--forget-key]          # back to csv/mesh; keys are kept unless --forget-key
 ```
 
-This writes:
-
-```json
-"quote_provider": "ai",
-"ai": {
-  "backend": "openrouter",
-  "api_key": "sk-or-...",
-  "model": "google/gemma-4-31b-it:free"
-}
-```
-
-Uses the OpenRouter chat API. The key can also come from `OPENROUTER_API_KEY`.
-Without a key, or if the request fails, quotes come from the CSV list.
+Quotes use the selected provider's text model (`ai.providers.openrouter.model`).
+Providers without a text API (Pollinations, Ollama) leave quotes on the CSV
+list, and `genwal ai status` reports it. Without a key, or if the request
+fails, quotes come from the CSV list.
 
 ---
 
@@ -331,7 +354,10 @@ configured separately from content and composition:
 
 `background.kind` can be:
 
-- `"generated"` — use configured procedural image providers (default)
+- `"generated"` — use the configured `image_provider` (default). Add
+  `"prompt": "<scene description>"` (and optionally `style`, `backend`,
+  `model`) to request an AI image of that scene; see
+  [AI_SETUP.md](AI_SETUP.md#prompts)
 - `"image_provider"` with `"image_provider": "<name>"` — use a specific image
   provider
 - `"user_file"` with `"path": "/absolute/image.png"` — read-only local image
@@ -409,6 +435,7 @@ genwal schedule show           # Full systemd debug output
 | `genwal preview [--provider <name>] [--preset <name>]` | Generate and catalog to `/tmp/genwal_preview_*.jpg`; never applies |
 | `genwal unset` | Restore the original desktop wallpaper (only while Gen-Wal's wallpaper is active) |
 | `genwal refresh <wallpaper_id>` | Background-only refresh into a new catalog ID; never applies (`--display`, `--json`) |
+| `genwal compose [--from <wallpaper_id>]` | Saved content over the current background, or over a catalog wallpaper's exact background and settings; new catalog ID, never applies (`--display`, `--json`) |
 | `genwal theme list` | List available themes |
 | `genwal theme use <name>` | Switch active theme (writes to config) |
 | `genwal theme edit <name>` | Create/edit a theme file |
@@ -444,9 +471,13 @@ genwal schedule show           # Full systemd debug output
 | `genwal composition set <key> <value>` | Set a composition value, e.g. `position.horizontal right` |
 | `genwal composition reset [field...]` | Reset fields (or everything) to preset defaults |
 | `genwal composition options` | List every composition field, valid values and preset defaults |
-| `genwal ai status` | Show whether AI quotes/images are enabled and a key is set |
-| `genwal ai enable [--key KEY]` | Enable AI (`--backend`, `--quotes-only`, `--images-only`, `--no-model-lookup`) |
-| `genwal ai disable` | Use local images and quotes again (`--forget-key`) |
+| `genwal ai status` | Show the image provider, whether its key is set, available providers, problems and fallback state (`--json`, `--short`); never shows keys |
+| `genwal ai configure` | Interactively choose the provider and enter its key (`--provider`, `--no-key`) |
+| `genwal ai provider [NAME]` | Show or switch the provider: `openrouter`, `pollinations`, `openai`, `openai_compatible`, `ollama`, `local`; keys are kept |
+| `genwal ai key set [--provider NAME]` | Add or replace a provider key, prompted without echo (`--stdin` for scripts) |
+| `genwal ai key remove [--provider NAME]` | Delete a provider key; the selected provider does not change |
+| `genwal ai enable [--provider NAME]` | Use AI for images and, where supported, quotes (`--quotes-only`, `--images-only`, `--no-model-lookup`) |
+| `genwal ai disable` | Use local images and quotes again; keys are kept unless `--forget-key` |
 | `genwal mcp` | Run optional stdio MCP server (requires `requirements-mcp.txt`) |
 | `genwal providers list` | List all registered providers |
 | `genwal providers create <image\|palette\|quote> <name>` | Scaffold a user provider |

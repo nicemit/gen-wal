@@ -12,11 +12,15 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Any, Mapping
 
+from PIL import Image
+
 import src.config as config
 from src.backgrounds import (
     BackgroundError,
     BackgroundSource,
     canonical_snapshot_fingerprint,
+    file_fingerprint,
+    load_background_image,
     resolve_desktop_snapshot,
     source_fingerprint,
 )
@@ -43,6 +47,7 @@ from src.services.creation import (
     configured_resolution,
     normalize_resolution,
     render_wallpaper_asset,
+    template_render_context,
     validate_background_preferences,
 )
 from src.services.models import (
@@ -399,6 +404,45 @@ class WallpaperService:
             )
         return display_info, None, None, ""
 
+    @staticmethod
+    def _collect_content(
+        cfg: Mapping[str, Any],
+        prefs,
+        mode: str,
+        request: Mapping[str, Any] | None,
+        *,
+        seed: int | None = None,
+    ) -> tuple[ContentDocument | None, list[str]]:
+        """Resolve transient or saved content; ``None`` when nothing is saved."""
+        from src.content.service import ContentService
+
+        if mode == "transient":
+            if not request:
+                raise ContentError("transient_content is required for transient mode")
+            unknown = sorted(set(request) - {"title", "items", "types"})
+            if unknown:
+                raise ContentError(
+                    f"Unknown transient content field(s): {', '.join(unknown)}"
+                )
+            document = coerce_content_document(
+                title=request.get("title", "") or "",
+                items=request.get("items"),
+                types=request.get("types"),
+            )
+            return document, []
+        content_service = ContentService(config=dict(cfg))
+        if prefs.has_enabled_sources:
+            if seed is None:
+                from src.seed import generate_daily_seed
+
+                seed = generate_daily_seed(prefs.theme, cfg.get("seed", "auto"))
+            document = content_service.collect(prefs, seed=seed)
+            if document.items:
+                return document, [source.provider for source in prefs.enabled_sources]
+            return document, []
+        installed = content_service.local_document()
+        return (installed if installed.items else None), []
+
     def _render_request(
         self,
         *,
@@ -411,8 +455,6 @@ class WallpaperService:
         display: Any = None,
         log: bool = False,
     ):
-        from src.content.service import ContentService
-
         def emit(message: str) -> None:
             if log:
                 print(message)
@@ -440,7 +482,7 @@ class WallpaperService:
 
         prefs = self._preferences_for_request(cfg, preferences, preset)
         bg_spec = validate_background_preferences(background)
-        if bg_spec["kind"] == "image_provider":
+        if bg_spec.get("image_provider"):
             cfg["image_provider"] = bg_spec["image_provider"]
 
         backend = self._resolve_backend(cfg)
@@ -482,39 +524,9 @@ class WallpaperService:
         ):
             native_size = self._detected_display_size(backend)
 
-        # ---------------------------------------------------------- content
-        content_document = None
-        content_providers: list[str] = []
-        if mode == "transient":
-            if not request:
-                raise ContentError("transient_content is required for transient mode")
-            unknown = sorted(
-                set(request) - {"title", "items", "types"}
-            )
-            if unknown:
-                raise ContentError(
-                    f"Unknown transient content field(s): {', '.join(unknown)}"
-                )
-            content_document = coerce_content_document(
-                title=request.get("title", "") or "",
-                items=request.get("items"),
-                types=request.get("types"),
-            )
-        else:
-            content_service = ContentService(config=cfg)
-            if prefs.has_enabled_sources:
-                from src.seed import generate_daily_seed
-
-                seed_val = generate_daily_seed(prefs.theme, cfg.get("seed", "auto"))
-                content_document = content_service.collect(prefs, seed=seed_val)
-                if content_document.items:
-                    content_providers = [
-                        source.provider for source in prefs.enabled_sources
-                    ]
-            else:
-                installed = content_service.local_document()
-                if installed.items:
-                    content_document = installed
+        content_document, content_providers = self._collect_content(
+            cfg, prefs, mode, request
+        )
 
         # --------------------------------------------------------- background
         background_source = None
@@ -599,7 +611,22 @@ class WallpaperService:
             metadata["refresh"] = dict(refresh_meta)
         if extra:
             metadata.update(extra)
-        return self._catalog().create(artifact.image, metadata)
+        # Local file backgrounds are referenced and verified by content hash;
+        # anything else (procedural, image providers) cannot be reacquired
+        # exactly, so its pre-composition image is stored with the entry.
+        snapshot_image = None
+        background_path = (artifact.background or {}).get("path")
+        if background_path:
+            metadata["background_snapshot"] = {
+                "kind": "file",
+                "path": str(background_path),
+                "sha256": file_fingerprint(str(background_path)),
+            }
+        elif artifact.background_image is not None:
+            snapshot_image = artifact.background_image
+        return self._catalog().create(
+            artifact.image, metadata, background_image=snapshot_image
+        )
 
     @staticmethod
     def _result_from_entry(
@@ -1244,9 +1271,9 @@ class WallpaperService:
                             protected_ids.add(str(job[key]))
                         else:
                             protected_paths.add(str(job[key]))
-        # Preserve refresh lineage of every protected wallpaper. This keeps
-        # the template referenced by an applied refreshed wallpaper available
-        # for future refreshes and inspection.
+        # Preserve refresh and revision lineage of every protected wallpaper.
+        # This keeps the template referenced by an applied wallpaper available
+        # for future refreshes, rollback and inspection.
         catalog = self._catalog()
         queue = list(protected_ids)
         seen: set[str] = set()
@@ -1261,10 +1288,11 @@ class WallpaperService:
                 candidate_entry = None
             if not isinstance(candidate_entry, Mapping):
                 continue
-            parent_id = str(candidate_entry.get("refresh_of") or "")
-            if parent_id and parent_id not in protected_ids:
-                protected_ids.add(parent_id)
-                queue.append(parent_id)
+            for lineage_key in ("refresh_of", "revision_of"):
+                parent_id = str(candidate_entry.get(lineage_key) or "")
+                if parent_id and parent_id not in protected_ids:
+                    protected_ids.add(parent_id)
+                    queue.append(parent_id)
         return catalog.cleanup(
             protected_ids=protected_ids,
             protected_paths=protected_paths,
@@ -1511,9 +1539,26 @@ class WallpaperService:
         preferences: Mapping[str, Any] | None = None,
         resolution: Any = None,
         display: Any = None,
+        source_wallpaper_id: str | None = None,
         log: bool = False,
     ) -> ComposeResult:
-        """Compose content over the current original background without applying."""
+        """Compose content over the current original background without applying.
+
+        With *source_wallpaper_id*, the catalog wallpaper is the template
+        instead: its exact background, seed, palette, composition, resolution
+        and display are reused and only the content is resolved again.
+        """
+        if source_wallpaper_id is not None:
+            return self._compose_from_template(
+                source_wallpaper_id,
+                transient_content=transient_content,
+                content_mode=content_mode,
+                preset=preset,
+                preferences=preferences,
+                resolution=resolution,
+                display=display,
+                log=log,
+            )
         artifact, context = self._render_request(
             transient_content=transient_content,
             content_mode=content_mode,
@@ -1551,6 +1596,168 @@ class WallpaperService:
                 "background; it has not been applied."
             ),
             result=result.to_dict(),
+        )
+
+    def _template_background(self, entry: Mapping[str, Any]):
+        """Return the exact pre-composition background of a template entry."""
+        wallpaper_id = str(entry.get("id", ""))
+        description = dict(entry.get("background") or {})
+        snapshot = entry.get("background_snapshot")
+        snapshot = dict(snapshot) if isinstance(snapshot, Mapping) else {}
+        if snapshot.get("kind") == "image":
+            path = self._catalog().background_path_for(wallpaper_id)
+            if not os.path.isfile(path) or file_fingerprint(path) != snapshot.get("sha256"):
+                raise BackgroundError(
+                    "source_background_changed",
+                    f"The stored background of {wallpaper_id} is missing or modified.",
+                )
+            with Image.open(path) as image:
+                image.load()
+                return image.convert("RGB"), description, snapshot
+        path = str(description.get("path") or "")
+        if not path:
+            raise BackgroundError(
+                "source_background_unavailable",
+                f"{wallpaper_id} predates stored backgrounds and its "
+                f"{description.get('kind') or 'generated'} background cannot be "
+                "reproduced exactly without regenerating it.",
+            )
+        if self.catalog_wallpaper_id_from_path(path):
+            raise BackgroundError(
+                "source_background_unavailable",
+                f"{wallpaper_id} references a rendered Gen-Wal image as its "
+                "background; it cannot be used as a template.",
+            )
+        if snapshot.get("kind") == "file":
+            unchanged = bool(snapshot.get("sha256")) and (
+                file_fingerprint(path) == snapshot["sha256"]
+            )
+        else:
+            recorded = str(description.get("fingerprint") or "")
+            source_snapshot = description.get("snapshot") or None
+            unchanged = bool(recorded) and (
+                source_fingerprint(source_snapshot, path) == recorded
+            )
+        if not unchanged:
+            raise BackgroundError(
+                "source_background_changed",
+                f"The background file of {wallpaper_id} is missing or has "
+                f"changed since it was composed: {path}",
+            )
+        return load_background_image(path), description, {
+            "kind": "file",
+            "path": path,
+            "sha256": file_fingerprint(path),
+        }
+
+    def _compose_from_template(
+        self,
+        source_wallpaper_id: str,
+        *,
+        transient_content: Mapping[str, Any] | None,
+        content_mode: str | None,
+        preset: str | None,
+        preferences: Mapping[str, Any] | None,
+        resolution: Any,
+        display: Any,
+        log: bool,
+    ) -> ComposeResult:
+        conflicting = [
+            name
+            for name, value in (
+                ("preset", preset),
+                ("preferences", preferences),
+                ("resolution", resolution),
+                ("display", display),
+            )
+            if value is not None
+        ]
+        if conflicting:
+            raise ContentError(
+                "source_wallpaper_id reuses the template's composition, "
+                f"resolution and display; remove: {', '.join(conflicting)}"
+            )
+        entry = self._catalog().require(source_wallpaper_id)
+        plan = load_content_plan(entry)
+        background_image, description, background_ref = self._template_background(entry)
+        cfg = dict(self._load_config())
+
+        request = dict(transient_content or {}) if transient_content else {}
+        mode = (content_mode or ("transient" if request else "saved")).strip().lower()
+        if mode not in ("saved", "transient"):
+            raise ContentError("content_mode must be 'saved' or 'transient'")
+        context = plan["render_context"]
+        document, providers = self._collect_content(
+            cfg, plan["composition"], mode, request, seed=int(context["seed"])
+        )
+        if document is None or not document.items:
+            raise ContentError(
+                "No content to compose: add saved content or pass transient items."
+            )
+        content_changed = document.to_dict() != plan["document"].to_dict()
+
+        def emit(message: str) -> None:
+            if log:
+                print(message)
+
+        artifact = render_wallpaper_asset(
+            cfg,
+            plan["composition"],
+            document=document,
+            content_mode=mode,
+            content_providers=providers,
+            background=description,
+            resolution=plan["resolution"],
+            fallback_quote=False,
+            emit=emit,
+            render_context=template_render_context(
+                context, replay_layout=not content_changed
+            ),
+            background_image=background_image,
+        )
+        replay = artifact.composition.pop("refresh", None)
+        replay = replay if isinstance(replay, Mapping) else {}
+        revision = {
+            "source_wallpaper_id": source_wallpaper_id,
+            "content_source": "transient" if mode == "transient" else "saved",
+            "content_changed": content_changed,
+            "layout_reused": bool(replay.get("layout_reused")),
+            "background_preserved": True,
+            "background_snapshot": background_ref.get("kind", ""),
+            "seed": artifact.seed,
+        }
+        original = dict(entry.get("original_background") or {})
+        stored = self._store_artifact(
+            artifact,
+            preview=False,
+            original_background=original,
+            display=dict(entry.get("display") or {}),
+            extra={"revision_of": source_wallpaper_id, "revision": revision},
+        )
+        result = self._result_from_entry(stored, preview=False)
+        message = (
+            f"Composed wallpaper {result.wallpaper_id} from template "
+            f"{source_wallpaper_id}; it has not been applied."
+        )
+        if log:
+            print(message)
+        return ComposeResult(
+            composed=True,
+            wallpaper_id=result.wallpaper_id,
+            path=result.path,
+            width=result.width,
+            height=result.height,
+            preset=result.preset,
+            content_summary=result.content_summary,
+            background=result.background,
+            original_background=original,
+            generation_status=result.generation_status,
+            application_status=result.application_status,
+            applied=False,
+            message=message,
+            result=result.to_dict(),
+            source_wallpaper_id=source_wallpaper_id,
+            revision=revision,
         )
 
     def get_content_plan(self, wallpaper_id: str) -> dict[str, Any]:

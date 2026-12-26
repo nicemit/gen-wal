@@ -4,8 +4,8 @@ Auto-compose watches for external wallpaper changes and, after a delay,
 composes configured Gen-Wal content (`mode: "configured"`) or refreshes the
 previously applied Gen-Wal wallpaper (`mode: "background_only"`) over the
 **new original background**, then applies the result. It is disabled by
-default, uses no daemon, and is driven by a lightweight systemd user timer
-running a oneshot check.
+default, uses no daemon, and is driven by a systemd user timer running a
+oneshot check.
 
 ## Configuration
 

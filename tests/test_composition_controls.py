@@ -470,24 +470,26 @@ class TestRefreshPreservesComposition(unittest.TestCase):
 
 
 class TestNoKeyDefaults(unittest.TestCase):
-    def test_defaults_use_local_providers(self):
-        self.assertEqual(config.FALLBACK_DEFAULTS["image_provider"], "mesh")
+    def test_fresh_config_selects_openrouter_without_a_key(self):
         self.assertEqual(config.FALLBACK_DEFAULTS["quote_provider"], "csv")
         example = json.loads((Path(__file__).parent.parent / "config.example.json").read_text())
-        self.assertEqual(example["image_provider"], "mesh")
+        self.assertEqual(example["image_provider"], "ai")
+        self.assertEqual(example["ai"]["backend"], "openrouter")
         self.assertEqual(example["quote_provider"], "csv")
-        self.assertNotIn("api_key", example["ai"])
+        self.assertEqual(example["ai"]["providers"]["pollinations"]["image_model"], "flux")
+        from src.ai_setup import secret_values
+
+        self.assertEqual(secret_values(example["ai"]), [])
 
     def test_key_detection(self):
         from src.ai_setup import missing_key_reason, resolve_api_key
 
-        with mock.patch.dict(os.environ, {}, clear=True):
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "sk-env"}, clear=True):
             self.assertTrue(missing_key_reason({"backend": "openrouter"}))
             self.assertTrue(missing_key_reason({"api_key": "YOUR_OPENROUTER_API_KEY"}))
             self.assertIsNone(missing_key_reason({"api_key": "sk-or-1"}))
             self.assertIsNone(missing_key_reason({"backend": "ollama"}))
-        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "sk-env"}, clear=True):
-            self.assertEqual(resolve_api_key({}), "sk-env")
+            self.assertEqual(resolve_api_key({}), "")
 
     def test_ai_providers_without_key_never_call_the_network(self):
         from src.providers import auto_register
@@ -515,12 +517,12 @@ class TestNoKeyDefaults(unittest.TestCase):
             self.assertEqual(read_config(values)["image_provider"], "mesh")
             status = enable_ai(key="sk-or-x", model_lookup=False)
             self.assertTrue(status["enabled"])
-            self.assertEqual(read_config(values)["ai"]["api_key"], "sk-or-x")
+            self.assertEqual(read_config(values)["ai"]["providers"]["openrouter"]["api_key"], "sk-or-x")
             status = disable_ai(forget_key=True)
             self.assertFalse(status["enabled"])
             saved = read_config(values)
             self.assertEqual((saved["image_provider"], saved["quote_provider"]), ("mesh", "csv"))
-            self.assertNotIn("api_key", saved["ai"])
+            self.assertNotIn("api_key", saved["ai"]["providers"]["openrouter"])
             self.assertFalse(ai_status(saved)["enabled"])
 
 

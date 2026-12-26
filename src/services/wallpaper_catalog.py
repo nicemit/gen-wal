@@ -22,6 +22,7 @@ from src.services.storage import atomic_write_json, file_lock
 CATALOG_VERSION = 1
 _ID_RE = re.compile(r"^wp_[0-9a-f]{16}$")
 _IMAGE_FILE = "image.jpg"
+_BACKGROUND_FILE = "background.png"
 _METADATA_FILE = "metadata.json"
 
 
@@ -49,6 +50,18 @@ def new_wallpaper_id() -> str:
 
 def _now_iso() -> str:
     return datetime.now().isoformat(timespec="seconds")
+
+
+def _write_atomic(image: Image.Image, path: str, tmp_path: str, fmt: str, **options: Any) -> None:
+    try:
+        image.save(tmp_path, fmt, **options)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 class WallpaperCatalog:
@@ -87,6 +100,9 @@ class WallpaperCatalog:
     def metadata_path_for(self, wallpaper_id: str) -> str:
         return os.path.join(self._dir_for(wallpaper_id), _METADATA_FILE)
 
+    def background_path_for(self, wallpaper_id: str) -> str:
+        return os.path.join(self._dir_for(wallpaper_id), _BACKGROUND_FILE)
+
     @staticmethod
     def _normalized(entry: dict[str, Any], directory: str) -> dict[str, Any]:
         normalized = dict(entry)
@@ -101,22 +117,42 @@ class WallpaperCatalog:
         metadata: dict[str, Any] | None = None,
         *,
         wallpaper_id: str | None = None,
+        background_image: Image.Image | None = None,
     ) -> dict[str, Any]:
-        """Persist an image and metadata under a new stable wallpaper ID."""
+        """Persist an image and metadata under a new stable wallpaper ID.
+
+        *background_image*, when given, is stored losslessly next to the
+        rendered image so the exact background can be reused as a template.
+        """
         wallpaper_id = wallpaper_id or new_wallpaper_id()
         directory = self._dir_for(wallpaper_id)
         os.makedirs(directory, exist_ok=True)
         image_path = self.image_path_for(wallpaper_id)
-        tmp_path = os.path.join(directory, ".tmp-image.jpg")
-        try:
-            image.convert("RGB").save(tmp_path, "JPEG", quality=95)
-            os.replace(tmp_path, image_path)
-        except BaseException:
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
-            raise
+        _write_atomic(
+            image.convert("RGB"),
+            image_path,
+            os.path.join(directory, ".tmp-image.jpg"),
+            "JPEG",
+            quality=95,
+        )
+        background_meta: dict[str, Any] | None = None
+        if background_image is not None:
+            background_path = self.background_path_for(wallpaper_id)
+            _write_atomic(
+                background_image.convert("RGB"),
+                background_path,
+                os.path.join(directory, ".tmp-background.png"),
+                "PNG",
+            )
+            from src.backgrounds import file_fingerprint
+
+            background_meta = {
+                "kind": "image",
+                "file": _BACKGROUND_FILE,
+                "sha256": file_fingerprint(background_path),
+                "width": int(background_image.width),
+                "height": int(background_image.height),
+            }
 
         entry: dict[str, Any] = {
             "version": CATALOG_VERSION,
@@ -130,6 +166,8 @@ class WallpaperCatalog:
         }
         if metadata:
             entry.update(metadata)
+        if background_meta is not None:
+            entry["background_snapshot"] = background_meta
         entry["id"] = wallpaper_id
         entry["image_path"] = image_path
         with self.locked():

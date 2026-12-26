@@ -21,6 +21,8 @@ import time
 import unittest
 from pathlib import Path
 
+from src.ai_setup import secret_values
+
 # The fake venv runs the test interpreter, which may itself have the SDK.
 TEST_PYTHON_HAS_MCP = importlib.util.find_spec("mcp") is not None
 ROOT = Path(__file__).resolve().parent.parent
@@ -281,10 +283,15 @@ class TestInstallerOptionalParts(unittest.TestCase):
             self.assertIn("MCP         : not installed", text)
             self.assertIn("re-running the installer with --mcp", text)
         config = self.box.config
-        self.assertEqual(config["image_provider"], "mesh")
+        self.assertEqual(config["image_provider"], "ai")
+        self.assertEqual(config["ai"]["backend"], "openrouter")
         self.assertEqual(config["quote_provider"], "csv")
-        self.assertNotIn("api_key", config.get("ai", {}))
-        self.assertIn("works without a key", text)
+        self.assertEqual(secret_values(config["ai"]), [])
+        self.assertIn("Images      : OpenRouter (API key not set", text)
+        self.assertIn("genwal ai key set --provider openrouter", text)
+        config_dir = self.box.home / ".config/genwal"
+        self.assertEqual(config_dir.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((config_dir / "config.json").stat().st_mode & 0o777, 0o600)
 
     def test_mcp_flag_installs_and_verifies_sdk(self):
         result = self.box.run("--yes", "--mcp")
@@ -301,15 +308,70 @@ class TestInstallerOptionalParts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, output(result))
         self.assertTrue(any("requirements-mcp.txt" in c for c in self.pip_calls()))
 
-    def test_api_key_from_environment_enables_ai(self):
-        result = self.box.run("--yes", OPENROUTER_API_KEY="sk-or-test-key")
+    def test_api_key_environment_variables_are_ignored(self):
+        result = self.box.run(
+            "--yes", OPENROUTER_API_KEY="sk-or-test-key", POLLINATIONS_API_KEY="pk-test-key"
+        )
         text = output(result)
         self.assertEqual(result.returncode, 0, text)
         self.assertNotIn("sk-or-test-key", text)
-        config = self.box.config
-        self.assertEqual(config["ai"]["api_key"], "sk-or-test-key")
-        self.assertEqual(config["image_provider"], "ai")
-        self.assertEqual(config["quote_provider"], "ai")
+        config_text = (self.box.home / ".config/genwal/config.json").read_text()
+        self.assertNotIn("sk-or-test-key", config_text)
+        self.assertNotIn("pk-test-key", config_text)
+        service = (self.box.home / ".config/systemd/user/gen-wal.service").read_text()
+        self.assertNotIn("API_KEY", service)
+
+    def test_provider_option_selects_the_provider_non_interactively(self):
+        result = self.box.run("--yes", "--provider", "pollinations")
+        self.assertEqual(result.returncode, 0, output(result))
+        self.assertEqual(self.box.config["ai"]["backend"], "pollinations")
+        self.assertEqual(self.box.config["image_provider"], "ai")
+        self.assertIn("Images      : Pollinations (no key: free tier", output(result))
+        result = self.box.run("--yes", "--provider", "local")
+        self.assertEqual(result.returncode, 0, output(result))
+        self.assertEqual(self.box.config["image_provider"], "mesh")
+        self.assertEqual(self.box.config["ai"]["backend"], "pollinations")
+        bad = self.box.run("--yes", "--provider", "midjourney")
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("Unknown image provider", output(bad))
+
+    def test_systemd_runs_the_same_cli_and_config_as_the_terminal(self):
+        result = self.box.run("--yes")
+        self.assertEqual(result.returncode, 0, output(result))
+        service = (self.box.home / ".config/systemd/user/gen-wal.service").read_text()
+        self.assertIn(f"ExecStart={self.box.install_dir}/venv/bin/python src/cli.py run", service)
+        self.assertIn(f"Environment=XDG_CONFIG_HOME={self.box.home / '.config'}", service)
+        wrapper = (self.box.home / ".local/bin/genwal").read_text()
+        self.assertIn(f'INSTALL_DIR="{self.box.install_dir}"', wrapper)
+
+    def test_upgrade_preserves_provider_keys_and_settings(self):
+        first = self.box.run("--yes")
+        self.assertEqual(first.returncode, 0, output(first))
+        config_path = self.box.home / ".config/genwal/config.json"
+        config = json.loads(config_path.read_text())
+        config["image_provider"] = "waves"
+        config["ai"] = {
+            "backend": "openrouter",
+            "api_key": "sk-or-legacy-key",
+            "image_model": "custom/model",
+            "providers": {"pollinations": {"api_key": "pk-stored-key"}},
+        }
+        config_path.write_text(json.dumps(config))
+        config_path.chmod(0o644)
+
+        self.box.publish("genwalv2.1.0", latest=True)
+        second = self.box.run("--yes")
+        text = output(second)
+        self.assertEqual(second.returncode, 0, text)
+        self.assertNotIn("sk-or-legacy-key", text)
+        self.assertNotIn("pk-stored-key", text)
+        saved = self.box.config
+        self.assertEqual(saved["image_provider"], "waves")
+        self.assertEqual(saved["ai"]["api_key"], "sk-or-legacy-key")
+        self.assertEqual(saved["ai"]["image_model"], "custom/model")
+        self.assertEqual(saved["ai"]["providers"]["pollinations"]["api_key"], "pk-stored-key")
+        self.assertEqual(config_path.stat().st_mode & 0o777, 0o600)
+        self.assertIn("Images      : local procedural backgrounds (waves)", text)
 
     def test_upgrade_keeps_config_venv_and_schedule(self):
         first = self.box.run("--yes", "--schedule", "07:45")
@@ -356,16 +418,9 @@ class TestInstallerPrompts(unittest.TestCase):
         self.assertNotIn("git clone", script)
         self.assertNotIn("git pull", script)
 
-    def test_interactive_prompts_on_a_terminal(self):
-        box = InstallerSandbox(self)
-        box.publish("genwalv2.0.0", latest=True)
+    def run_on_terminal(self, box, answers, *args):
         script = box.dir / "install.sh"
         shutil.copy(INSTALLER, script)
-        answers = {
-            "refresh your wallpaper each day": "07:15",
-            "OpenRouter API key": "",
-            "Install MCP support for AI agents? (OpenCode, Claude Code, etc.) [y/N]": "y",
-        }
         master, slave = pty.openpty()
         slave_name = os.ttyname(slave)
 
@@ -374,7 +429,7 @@ class TestInstallerPrompts(unittest.TestCase):
             os.close(os.open(slave_name, os.O_RDWR))
 
         proc = subprocess.Popen(
-            ["bash", str(script)],
+            ["bash", str(script), *args],
             stdin=subprocess.DEVNULL,
             stdout=slave,
             stderr=slave,
@@ -409,11 +464,49 @@ class TestInstallerPrompts(unittest.TestCase):
             os.close(master)
         self.assertEqual(proc.returncode, 0, transcript)
         self.assertFalse(pending, f"prompts not shown: {list(pending)}\n{transcript}")
-        self.assertNotIn("Mindset", transcript)
-        self.assertNotIn("Your name", transcript)
+        return transcript
+
+    def test_interactive_prompts_on_a_terminal(self):
+        box = InstallerSandbox(self)
+        box.publish("genwalv2.0.0", latest=True)
+        transcript = self.run_on_terminal(
+            box,
+            {
+                "Install MCP support for AI agents such as OpenCode and Claude Code? [y/N]": "y",
+                "Choose an image provider [1]:": "2",
+                "Pollinations API key (input hidden, Enter to skip):": "pk-typed-secret-123",
+            },
+        )
+        for removed in ("Mindset", "Your name", "refresh your wallpaper", "When should"):
+            self.assertNotIn(removed, transcript)
+        self.assertIn("1) OpenRouter (default)", transcript)
+        self.assertIn("3) Local procedural backgrounds", transcript)
+        self.assertIn("free tier is limited to 1024 px", transcript)
+        self.assertNotIn("pk-typed-secret-123", transcript)
+        config = json.loads((box.home / ".config/genwal/config.json").read_text())
+        self.assertEqual(config["ai"]["backend"], "pollinations")
+        self.assertEqual(config["ai"]["providers"]["pollinations"]["api_key"], "pk-typed-secret-123")
         timer = (box.home / ".config/systemd/user/gen-wal.timer").read_text()
-        self.assertIn("OnCalendar=*-*-* 07:15:00", timer)
+        self.assertIn("OnCalendar=*-*-* 06:30:00", timer)
         self.assertTrue(any("requirements-mcp.txt" in c for c in box.calls()))
+        self.assertIn("claude mcp add gen-wal", transcript)
+
+    def test_interactive_defaults_choose_openrouter_and_allow_skipping_the_key(self):
+        box = InstallerSandbox(self)
+        box.publish("genwalv2.0.0", latest=True)
+        transcript = self.run_on_terminal(
+            box,
+            {
+                "Install MCP support for AI agents such as OpenCode and Claude Code? [y/N]": "",
+                "Choose an image provider [1]:": "",
+                "OpenRouter API key (input hidden, Enter to skip):": "",
+            },
+        )
+        self.assertIn("genwal ai key set --provider openrouter", transcript)
+        config = json.loads((box.home / ".config/genwal/config.json").read_text())
+        self.assertEqual((config["image_provider"], config["ai"]["backend"]), ("ai", "openrouter"))
+        self.assertEqual(secret_values(config["ai"]), [])
+        self.assertFalse(any("requirements-mcp.txt" in c for c in box.calls()))
 
 
 class TestInstallerSyntax(unittest.TestCase):
@@ -426,8 +519,13 @@ class TestInstallerSyntax(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0)
         text = result.stdout.decode()
-        for option in ("--version", "--mcp", "--no-mcp", "--yes", "GENWAL_MCP"):
+        for option in ("--version", "--mcp", "--no-mcp", "--provider", "--yes", "GENWAL_MCP"):
             self.assertIn(option, text)
+        self.assertNotIn("OPENROUTER_API_KEY", INSTALLER.read_text())
+        self.assertNotIn("POLLINATIONS_API_KEY", INSTALLER.read_text())
+
+    def test_published_installer_matches_the_repository_copy(self):
+        self.assertEqual((ROOT / "docs" / "install").read_text(), INSTALLER.read_text())
 
 
 if __name__ == "__main__":

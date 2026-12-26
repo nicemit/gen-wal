@@ -1,62 +1,70 @@
-from PIL import Image, ImageDraw, ImageFilter
 import random
+
+import numpy as np
+from PIL import Image
+
+from src.color.tones import hue_shift, is_dark, parse_rgb, tone
 from src.providers.base import ImageProvider, register_provider
 
+
 class MeshImageProvider(ImageProvider):
+    """Soft, deep colour fields lit from one side."""
+
     def __init__(self, config):
         pass
-        
+
     @classmethod
     def name(cls):
         return "mesh"
-        
+
     def generate(self, seed: int, env: dict, theme_hints: dict, width: int = 1920, height: int = 1080) -> Image.Image:
         rng = random.Random(seed)
-        
         palette = env.get("palette", {})
-        bg_hex = palette.get("background", "#1e1e2e")
-        accent_hex = palette.get("accent", "#cba6f7")
-        sec_hex = palette.get("secondary", "#89b4fa")
-        hl_hex = palette.get("highlight", "#f38ba8")
-        
-        def hex_to_rgb(h):
-            if not h: return (0,0,0)
-            h = h.lstrip('#')
-            return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
-            
-        bg_col = hex_to_rgb(bg_hex)
-        colors = [hex_to_rgb(accent_hex), hex_to_rgb(sec_hex), hex_to_rgb(hl_hex)]
-        
-        # 1. Base Canvas
-        img = Image.new('RGB', (width, height), bg_col)
-        draw = ImageDraw.Draw(img)
-        
-        # 2. Draw 4-7 large color blobs
-        blob_count = rng.randint(4, 7)
-        
-        for _ in range(blob_count):
-            col = rng.choice(colors)
-            # Make radius absolutely massive to prevent defined circle edges
-            radius = rng.randint(int(width * 0.3), int(width * 1.0))
-            
-            # Allow them to spawn dramatically off-screen
-            cx = rng.randint(int(-width * 0.5), int(width * 1.5))
-            cy = rng.randint(int(-height * 0.5), int(height * 1.5))
-            
-            x0 = cx - radius
-            y0 = cy - radius
-            x1 = cx + radius
-            y1 = cy + radius
-            
-            draw.ellipse([x0, y0, x1, y1], fill=col)
-            
-        # 3. Apply heavy gaussian blur
-        # We run it multiple times for extra smoothness, bridging the gaps into a mesh.
-        blur_strength = rng.randint(150, 250)
-        img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
-        # A second smaller pass natively smooths the gradient banding
-        img = img.filter(ImageFilter.GaussianBlur(radius=int(blur_strength/2)))
-        
-        return img
+        bg = parse_rgb(palette.get("background"), "#1e1e2e")
+        accent = parse_rgb(palette.get("accent"), "#cba6f7")
+        hues = [
+            accent,
+            parse_rgb(palette.get("secondary"), "#89b4fa"),
+            parse_rgb(palette.get("highlight") or palette.get("primary"), "#f38ba8"),
+            # Neighbouring hues keep a near-monochrome palette from going flat.
+            hue_shift(accent, 0.07),
+            hue_shift(accent, -0.09),
+        ]
+        dark = is_dark(bg)
+        base = tone(bg, 0.045 if dark else 0.92, 0.45)
+        levels = (0.10, 0.22, 0.36, 0.5) if dark else (0.58, 0.7, 0.8, 0.88)
+
+        # Colour fields are evaluated on a coarse grid in normalised
+        # coordinates, so the composition is identical at every resolution.
+        aspect = width / height
+        grid_h = max(2, min(height, 270))
+        grid_w = max(2, round(grid_h * aspect))
+        ys = np.linspace(0.0, 1.0, grid_h, dtype=np.float32)[:, None]
+        xs = np.linspace(0.0, aspect, grid_w, dtype=np.float32)[None, :]
+
+        total = np.full((grid_h, grid_w), 0.12, np.float32)
+        rgb = np.array(base, np.float32) * total[..., None]
+        for _ in range(rng.randint(5, 7)):
+            colour = tone(rng.choice(hues), rng.choice(levels), 0.68)
+            bx = rng.uniform(-0.1, 1.1) * aspect
+            by = rng.uniform(-0.1, 1.1)
+            rx = rng.uniform(0.18, 0.45) * aspect
+            ry = rng.uniform(0.15, 0.4)
+            weight = rng.uniform(0.4, 1.0) * np.exp(
+                -(((xs - bx) / rx) ** 2 + ((ys - by) / ry) ** 2) ** 1.25
+            )
+            total += weight
+            rgb += weight[..., None] * np.array(colour, np.float32)
+        rgb /= total[..., None]
+
+        # One soft key light and a gentle falloff away from it give depth.
+        lx, ly = rng.uniform(0.1, 0.9) * aspect, rng.uniform(-0.2, 0.4)
+        dist = np.sqrt((xs - lx) ** 2 + (ys - ly) ** 2) / max(aspect, 1.0)
+        light = np.clip(1.15 - 0.6 * dist, 0.55, 1.15)
+        rgb *= light[..., None]
+
+        image = Image.fromarray(np.clip(rgb + 0.5, 0, 255).astype(np.uint8), "RGB")
+        return image.resize((width, height), Image.Resampling.BICUBIC)
+
 
 register_provider('image', MeshImageProvider)

@@ -643,6 +643,13 @@
             margin-left: auto;
         }
 
+        .footer-links {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px 18px;
+        }
+
         .footer-feedback {
             color: var(--accent);
             font-family: var(--mono);
@@ -770,6 +777,7 @@
             .install { padding-bottom: 72px; }
             .site-footer { flex-direction: column; align-items: flex-start; gap: 14px; }
             .footer-aside { align-items: flex-start; margin-left: 0; }
+            .footer-links { justify-content: flex-start; }
             .footer-meta { white-space: normal; }
         }
     </style>
@@ -945,11 +953,14 @@
                     <p class="kicker">MCP &amp; CLI</p>
                     <h2 id="mcp-title">Agents can<br>use it too.</h2>
                     <p>An optional MCP server lets agents manage content, create and preview wallpapers, apply and restore them, change composition and refresh wallpapers.</p>
+                    <p>Enable MCP support during install (or run the installer with <code>--mcp</code>). Then add the local stdio server to your MCP client using one of these. Clients launch <code>genwal mcp</code> themselves; do not run it directly in a terminal.</p>
                     <div class="clients" aria-label="Compatible clients">
                         <span>OpenCode</span>
                         <span>Claude Code</span>
                         <span>stdio MCP clients</span>
                     </div>
+                    <p class="cli-foot"><a class="text-link" href="https://github.com/nicemit/gen-wal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                        &nbsp;·&nbsp; <a class="text-link" href="https://github.com/nicemit/gen-wal/blob/main/docs/MCP.md" target="_blank" rel="noopener noreferrer">MCP setup on GitHub ↗</a></p>
                 </div>
 
                 <div class="term">
@@ -975,7 +986,7 @@
                         <span>any agent · prompt</span>
                         <button class="copy-btn" type="button" data-copy="agent-mcp-prompt">Copy</button>
                     </div>
-                    <pre id="agent-mcp-prompt">Add the Gen-Wal MCP server to my MCP configuration:
+                    <pre id="agent-mcp-prompt">Add the Gen-Wal MCP server (https://github.com/nicemit/gen-wal) to my MCP configuration:
 local stdio server "genwal", command "genwal", args ["mcp"], enabled.
 Use ~/.local/bin/genwal if genwal is not on PATH. Leave other servers unchanged.</pre>
                 </div>
@@ -986,7 +997,7 @@ Use ~/.local/bin/genwal if genwal is not on PATH. Leave other servers unchanged.
                             <span>terminal</span>
                             <button class="copy-btn" type="button" data-copy="cli-sample">Copy</button>
                         </div>
-                        <pre id="cli-sample"><span>genwal content add "Call home" --type reminder</span><span>genwal preview --preset editorial</span><span>genwal run</span><span>genwal restore</span><span>genwal mcp</span></pre>
+                        <pre id="cli-sample"><span>genwal content add "Call home" --type reminder</span><span>genwal preview --preset editorial</span><span>genwal run</span><span>genwal history</span></pre>
                     </div>
                     <p class="cli-foot"><a class="text-link" href="documentation.html?doc=CONFIGURATION">CLI reference</a>
                         &nbsp;·&nbsp; <a class="text-link" href="documentation.html?doc=MCP">MCP documentation</a></p>
@@ -1097,7 +1108,10 @@ Use ~/.local/bin/genwal if genwal is not on PATH. Leave other servers unchanged.
     <footer class="site-footer">
         <p class="footer-note"><span>A simple idea.</span> Keep the things that matter <em>visible</em> on your desktop instead of tucked away in another app.</p>
         <div class="footer-aside">
-            <a class="footer-feedback" href="https://github.com/nicemit/gen-wal/issues" target="_blank" rel="noopener noreferrer">Opinions welcome — open an issue on GitHub ↗</a>
+            <div class="footer-links">
+                <a class="footer-feedback" href="https://github.com/nicemit/gen-wal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                <a class="footer-feedback" href="https://github.com/nicemit/gen-wal/issues" target="_blank" rel="noopener noreferrer">Opinions welcome — open an issue on GitHub ↗</a>
+            </div>
             <span class="footer-meta"><img src="images/logo-mark.png" alt="" width="16" height="16">Gen-Wal · Kept visible</span>
         </div>
     </footer>

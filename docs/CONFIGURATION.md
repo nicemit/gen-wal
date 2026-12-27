@@ -401,18 +401,34 @@ state machine, stale-job/race/crash recovery, and safety details.
 
 The optional MCP server exposes wallpaper and content tools to AI agents over
 stdio. It requires `mcp>=2,<3`; the base install works without it. Answer `y`
-to the installer's MCP question, pass `--mcp`, or install it into Gen-Wal's
-virtual environment later:
+to the installer's MCP question or pass `--mcp` to install the dependency.
+Installing the dependency does not register the server; add a local stdio
+server named `genwal` that runs `genwal mcp` to your MCP client (see below).
+Do not run `genwal mcp` directly in a terminal — clients launch it and talk
+over stdio.
 
 ```bash
 curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
-# or
+# or, without re-running the installer:
 ~/.gen-wal/venv/bin/python -m pip install -r ~/.gen-wal/requirements-mcp.txt
-genwal mcp
 ```
 
-See [MCP.md](MCP.md) for client configuration, tools, resource templates,
-input limits, workflows, and security/privacy guarantees.
+For example, in Claude Code:
+
+```bash
+claude mcp add gen-wal -- genwal mcp
+```
+
+Or for any agent:
+
+```text
+Add the Gen-Wal MCP server (https://github.com/nicemit/gen-wal) to my MCP configuration:
+local stdio server "genwal", command "genwal", args ["mcp"], enabled.
+Use ~/.local/bin/genwal if genwal is not on PATH. Leave other servers unchanged.
+```
+
+See [MCP.md](MCP.md) for OpenCode and other client setup, tools, resource
+templates, input limits, workflows, and security/privacy guarantees.
 
 ---
 

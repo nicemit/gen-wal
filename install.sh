@@ -385,9 +385,11 @@ if [ "$MCP_STATUS" = "installed" ]; then
     echo "   Claude Code:"
     echo "     claude mcp add gen-wal -- $CLI_DEST/genwal mcp"
     echo "   Any agent (prompt):"
-    echo "     Add the Gen-Wal MCP server to my MCP configuration: local stdio"
-    echo "     server \"genwal\", command \"$CLI_DEST/genwal\", args [\"mcp\"], enabled."
-    echo "     Leave other MCP servers unchanged."
+    echo "     Add the Gen-Wal MCP server (https://github.com/nicemit/gen-wal) to my MCP"
+    echo "     configuration: local stdio server \"genwal\", command \"$CLI_DEST/genwal\","
+    echo "     args [\"mcp\"], enabled. Leave other MCP servers unchanged."
+    echo "   Docs:"
+    echo "     https://github.com/nicemit/gen-wal/blob/main/docs/MCP.md"
 elif [ "$MCP_CHOICE" -eq 0 ]; then
     echo "   MCP for AI agents is optional; add it later by re-running the installer with --mcp."
 fi

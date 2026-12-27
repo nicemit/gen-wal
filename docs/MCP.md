@@ -38,11 +38,12 @@ From a source checkout with an activated virtual environment:
 pip install -r requirements-mcp.txt     # installs mcp>=2,<3
 ```
 
-Run the server over stdio:
+### Server entrypoint
 
-```bash
-genwal mcp
-```
+`genwal mcp` is the stdio server entrypoint that MCP clients launch. It is not
+the command to register the server with a client, and running it directly in a
+terminal just waits for MCP input on stdin. Add the server using one of the
+client setups below.
 
 `genwal mcp` uses the MCP SDK's stdio transport only. It exposes no HTTP,
 WebSocket, or network listener, and writes server diagnostics to stderr. If
@@ -84,7 +85,7 @@ Use the absolute path (`~/.local/bin/genwal`) if `~/.local/bin` is not on the
 Paste this prompt into any agent that can edit MCP configuration:
 
 ```text
-Add the Gen-Wal MCP server to my MCP configuration:
+Add the Gen-Wal MCP server (https://github.com/nicemit/gen-wal) to my MCP configuration:
 local stdio server "genwal", command "genwal", args ["mcp"], enabled.
 Use ~/.local/bin/genwal if genwal is not on PATH. Leave other servers unchanged.
 ```

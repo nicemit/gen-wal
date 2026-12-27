@@ -41,6 +41,12 @@ or version.
 See [docs/INSTALLATION.md](docs/INSTALLATION.md) for requirements, installer
 options, upgrades, restore, uninstall and MCP setup.
 
+Optional MCP support is installed with `--mcp` and added to your client as a
+local stdio server named `genwal` running `genwal mcp`. Clients launch
+`genwal mcp`; do not run it directly in a terminal. See
+[docs/MCP.md](docs/MCP.md) for OpenCode, Claude Code and a generic agent
+prompt.
+
 ## Quick start
 
 ```bash

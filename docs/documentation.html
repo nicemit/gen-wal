@@ -169,6 +169,13 @@
             font-size: 0.74rem;
         }
 
+        .docs-footer-links {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px 18px;
+        }
+
         .docs-footer a { color: var(--faint); }
         .docs-footer a:hover { color: var(--ink); }
 
@@ -434,7 +441,10 @@
 
             <footer class="docs-footer">
                 <span>Gen-Wal</span>
-                <a href="https://github.com/nicemit/gen-wal/issues" target="_blank" rel="noopener noreferrer">Opinions welcome — open an issue on GitHub ↗</a>
+                <span class="docs-footer-links">
+                    <a href="https://github.com/nicemit/gen-wal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                    <a href="https://github.com/nicemit/gen-wal/issues" target="_blank" rel="noopener noreferrer">Opinions welcome — open an issue ↗</a>
+                </span>
             </footer>
         </main>
     </div>

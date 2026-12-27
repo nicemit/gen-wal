@@ -121,14 +121,22 @@ as unsupported and are never flattened or replaced.
 
 MCP support is installed only when you answer `y` to the installer question or
 pass `--mcp`. It installs `requirements-mcp.txt` into Gen-Wal's virtual
-environment and prints client snippets for OpenCode and Claude Code. To add it
-later:
+environment and prints client snippets for OpenCode, Claude Code and a generic
+agent prompt. To add it later:
 
 ```bash
 curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
 # or
 ~/.gen-wal/venv/bin/python -m pip install -r ~/.gen-wal/requirements-mcp.txt
 genwal mcp
+```
+
+Ask any coding agent to add it with this prompt:
+
+```text
+Add the Gen-Wal MCP server to my MCP configuration:
+local stdio server "genwal", command "genwal", args ["mcp"], enabled.
+Use ~/.local/bin/genwal if genwal is not on PATH. Leave other servers unchanged.
 ```
 
 Without MCP support, `genwal mcp` prints these install instructions instead of

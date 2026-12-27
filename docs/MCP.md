@@ -18,9 +18,9 @@ tests work without the `mcp` package.
 The installer asks `Install MCP support for AI agents such as OpenCode and
 Claude Code? [y/N]`. Answering `y` (or passing `--mcp`, or setting `GENWAL_MCP=1` for
 non-interactive installs) installs `requirements-mcp.txt` into
-`~/.gen-wal/venv`, verifies the SDK imports, and prints the OpenCode and Claude
-Code setup shown below. Declining installs no MCP dependencies. To add MCP
-support later:
+`~/.gen-wal/venv`, verifies the SDK imports, and prints the OpenCode, Claude
+Code and generic agent-prompt setup shown below. Declining installs no MCP
+dependencies. To add MCP support later:
 
 ```bash
 curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
@@ -78,6 +78,16 @@ claude mcp add gen-wal -- genwal mcp
 
 Use the absolute path (`~/.local/bin/genwal`) if `~/.local/bin` is not on the
 `PATH` Claude Code sees.
+
+### Any AI agent
+
+Paste this prompt into any agent that can edit MCP configuration:
+
+```text
+Add the Gen-Wal MCP server to my MCP configuration:
+local stdio server "genwal", command "genwal", args ["mcp"], enabled.
+Use ~/.local/bin/genwal if genwal is not on PATH. Leave other servers unchanged.
+```
 
 ### Other MCP clients
 

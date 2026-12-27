@@ -811,7 +811,7 @@
                 <a href="#what">What it does</a>
                 <a href="#install">Install</a>
                 <a href="#mcp">MCP</a>
-                <a href="https://github.com/nicemit/gen-wal/issues">Opinions welcome ↗</a>
+                <a href="https://github.com/nicemit/gen-wal/issues" target="_blank" rel="noopener noreferrer">Opinions welcome ↗</a>
                 <a href="https://github.com/nicemit/gen-wal">GitHub</a>
                 <a href="documentation.html">Documentation</a>
             </nav>
@@ -971,6 +971,13 @@
                         <button class="copy-btn" type="button" data-copy="claude-config">Copy</button>
                     </div>
                     <pre id="claude-config">claude mcp add gen-wal -- genwal mcp</pre>
+                    <div class="term-bar">
+                        <span>any agent · prompt</span>
+                        <button class="copy-btn" type="button" data-copy="agent-mcp-prompt">Copy</button>
+                    </div>
+                    <pre id="agent-mcp-prompt">Add the Gen-Wal MCP server to my MCP configuration:
+local stdio server "genwal", command "genwal", args ["mcp"], enabled.
+Use ~/.local/bin/genwal if genwal is not on PATH. Leave other servers unchanged.</pre>
                 </div>
 
                 <div class="cli">
@@ -1090,7 +1097,7 @@
     <footer class="site-footer">
         <p class="footer-note"><span>A simple idea.</span> Keep the things that matter <em>visible</em> on your desktop instead of tucked away in another app.</p>
         <div class="footer-aside">
-            <a class="footer-feedback" href="https://github.com/nicemit/gen-wal/issues">Opinions welcome — open an issue on GitHub ↗</a>
+            <a class="footer-feedback" href="https://github.com/nicemit/gen-wal/issues" target="_blank" rel="noopener noreferrer">Opinions welcome — open an issue on GitHub ↗</a>
             <span class="footer-meta"><img src="images/logo-mark.png" alt="" width="16" height="16">Gen-Wal · Kept visible</span>
         </div>
     </footer>

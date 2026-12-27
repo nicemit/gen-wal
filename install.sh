@@ -380,6 +380,7 @@ echo "   genwal --version"
 if [ "$MCP_STATUS" = "installed" ]; then
     echo ""
     log "MCP server: genwal mcp (stdio)"
+    echo "   MCP dependency is installed. Add this server to your agent:"
     echo "   OpenCode - add to ~/.config/opencode/opencode.json:"
     echo "     { \"mcp\": { \"gen-wal\": { \"type\": \"local\", \"command\": [\"$CLI_DEST/genwal\", \"mcp\"], \"enabled\": true } } }"
     echo "   Claude Code:"

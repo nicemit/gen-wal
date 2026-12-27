@@ -401,15 +401,21 @@ state machine, stale-job/race/crash recovery, and safety details.
 
 The optional MCP server exposes wallpaper and content tools to AI agents over
 stdio. It requires `mcp>=2,<3`; the base install works without it. Answer `y`
-to the installer's MCP question or pass `--mcp` to install the dependency.
-Installing the dependency does not register the server; add a local stdio
-server named `genwal` that runs `genwal mcp` to your MCP client (see below).
-Do not run `genwal mcp` directly in a terminal — clients launch it and talk
-over stdio.
+to the installer's MCP question (or pass `--mcp`) to install the dependency,
+and **make sure it is installed before connecting an agent** (the installer
+reports `MCP : installed`). Installing the dependency does not register the
+server; add a local stdio server named `genwal` that runs `genwal mcp` to your
+MCP client (see below). Do not run `genwal mcp` directly in a terminal —
+clients launch it and talk over stdio.
 
 ```bash
+# install Gen-Wal: answer y to the optional MCP question
+curl -fsSL https://gen-wal.carboralabs.com/install | bash
+
+# or install/upgrade with MCP support directly
 curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
-# or, without re-running the installer:
+
+# add MCP dependencies only, without re-running the installer
 ~/.gen-wal/venv/bin/python -m pip install -r ~/.gen-wal/requirements-mcp.txt
 ```
 

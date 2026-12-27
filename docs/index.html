@@ -440,6 +440,7 @@
         h2 { font-size: clamp(2rem, 3.2vw, 2.9rem); line-height: 1.02; }
 
         .agents-intro p { margin-top: 18px; max-width: 30rem; }
+        .agents-intro .mcp-install-command { margin-top: 18px; }
         .agents-intro .clients { margin-top: 24px; display: flex; gap: 10px 22px; flex-wrap: wrap; }
 
         .clients span {
@@ -953,7 +954,12 @@
                     <p class="kicker">MCP &amp; CLI</p>
                     <h2 id="mcp-title">Agents can<br>use it too.</h2>
                     <p>An optional MCP server lets agents manage content, create and preview wallpapers, apply and restore them, change composition and refresh wallpapers.</p>
-                    <p>Enable MCP support during install (or run the installer with <code>--mcp</code>). Then add the local stdio server to your MCP client using one of these. Clients launch <code>genwal mcp</code> themselves; do not run it directly in a terminal.</p>
+                    <p>The curl installer asks whether to install the optional MCP dependency for Gen-Wal (<code>Install MCP support for AI agents...? [y/N]</code>). Answer <code>y</code>, or run it non-interactively with <code>--mcp</code>:</p>
+                    <div class="install-command mcp-install-command">
+                        <code id="mcp-install-command"><span>curl -fsSL</span> <span>https://gen-wal.carboralabs.com/install</span> <span>| bash -s -- --mcp</span></code>
+                        <button class="copy-btn" type="button" data-copy="mcp-install-command">Copy</button>
+                    </div>
+                    <p>Make sure the installer reports <code>MCP : installed</code> before connecting an agent. Then add the local stdio server to your MCP client using one of these. Clients launch <code>genwal mcp</code> themselves; do not run it directly in a terminal.</p>
                     <div class="clients" aria-label="Compatible clients">
                         <span>OpenCode</span>
                         <span>Claude Code</span>

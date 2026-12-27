@@ -16,15 +16,24 @@ tests work without the `mcp` package.
 ## Install
 
 The installer asks `Install MCP support for AI agents such as OpenCode and
-Claude Code? [y/N]`. Answering `y` (or passing `--mcp`, or setting `GENWAL_MCP=1` for
-non-interactive installs) installs `requirements-mcp.txt` into
-`~/.gen-wal/venv`, verifies the SDK imports, and prints the OpenCode, Claude
-Code and generic agent-prompt setup shown below. Declining installs no MCP
-dependencies. To add MCP support later:
+Claude Code? [y/N]`. Answer `y` (or pass `--mcp`, or set `GENWAL_MCP=1` for
+non-interactive installs) to install `requirements-mcp.txt` into
+`~/.gen-wal/venv` and verify the SDK imports. Declining installs no MCP
+dependencies. The installer then prints the OpenCode, Claude Code and generic
+agent-prompt setup shown below.
+
+**Install MCP before connecting an agent.** Confirm the installer reports
+`MCP : installed`; if it says not installed, run the installer again with
+`--mcp` before registering the server with your client.
 
 ```bash
+# install Gen-Wal: answer y to the MCP prompt
+curl -fsSL https://gen-wal.carboralabs.com/install | bash
+
+# or install/upgrade with MCP support non-interactively
 curl -fsSL https://gen-wal.carboralabs.com/install | bash -s -- --mcp
-# or, without re-running the installer:
+
+# add MCP dependencies only, without re-running the installer
 ~/.gen-wal/venv/bin/python -m pip install -r ~/.gen-wal/requirements-mcp.txt
 ```
 

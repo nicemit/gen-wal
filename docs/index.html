@@ -441,15 +441,6 @@
 
         .agents-intro p { margin-top: 18px; max-width: 30rem; }
         .agents-intro .mcp-install-command { margin-top: 18px; }
-        .agents-intro .clients { margin-top: 24px; display: flex; gap: 10px 22px; flex-wrap: wrap; }
-
-        .clients span {
-            font-family: var(--mono);
-            font-size: 0.78rem;
-            color: var(--code);
-            padding-bottom: 3px;
-            border-bottom: 1px solid var(--line-strong);
-        }
 
         .term {
             background: #060910;
@@ -953,20 +944,14 @@
                 <div class="agents-intro">
                     <p class="kicker">MCP &amp; CLI</p>
                     <h2 id="mcp-title">Agents can<br>use it too.</h2>
-                    <p>An optional MCP server lets agents manage content, create and preview wallpapers, apply and restore them, change composition and refresh wallpapers.</p>
-                    <p>The curl installer asks whether to install the optional MCP dependency for Gen-Wal (<code>Install MCP support for AI agents...? [y/N]</code>). Answer <code>y</code>, or run it non-interactively with <code>--mcp</code>:</p>
+                    <p>An optional MCP server for AI agents: manage content, create and preview wallpapers, apply and restore, change composition and refresh.</p>
+                    <p>Install MCP support first — answer <code>y</code> to the installer's MCP prompt, or run:</p>
                     <div class="install-command mcp-install-command">
                         <code id="mcp-install-command"><span>curl -fsSL</span> <span>https://gen-wal.carboralabs.com/install</span> <span>| bash -s -- --mcp</span></code>
                         <button class="copy-btn" type="button" data-copy="mcp-install-command">Copy</button>
                     </div>
-                    <p>Make sure the installer reports <code>MCP : installed</code> before connecting an agent. Then add the local stdio server to your MCP client using one of these. Clients launch <code>genwal mcp</code> themselves; do not run it directly in a terminal.</p>
-                    <div class="clients" aria-label="Compatible clients">
-                        <span>OpenCode</span>
-                        <span>Claude Code</span>
-                        <span>stdio MCP clients</span>
-                    </div>
-                    <p class="cli-foot"><a class="text-link" href="https://github.com/nicemit/gen-wal" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-                        &nbsp;·&nbsp; <a class="text-link" href="https://github.com/nicemit/gen-wal/blob/main/docs/MCP.md" target="_blank" rel="noopener noreferrer">MCP setup on GitHub ↗</a></p>
+                    <p>Confirm <code>MCP : installed</code>, then add the local stdio server (clients launch <code>genwal mcp</code>):</p>
+                    <p class="cli-foot"><a class="text-link" href="https://github.com/nicemit/gen-wal/blob/main/docs/MCP.md" target="_blank" rel="noopener noreferrer">Full MCP setup on GitHub ↗</a></p>
                 </div>
 
                 <div class="term">

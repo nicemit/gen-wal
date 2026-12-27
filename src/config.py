@@ -19,6 +19,7 @@ HISTORY_DIR = os.path.join(XDG_CACHE_HOME, 'genwal', 'history')
 XDG_STATE_HOME = os.environ.get('XDG_STATE_HOME', os.path.expanduser('~/.local/state'))
 STATE_DIR = os.path.join(XDG_STATE_HOME, 'genwal')
 STATE_PATH = os.path.join(STATE_DIR, 'state.json')
+RESTORE_DIR = os.path.join(XDG_STATE_HOME, 'genwal-restore')
 
 PROVIDERS_DIR = os.path.join(XDG_DATA_HOME, 'genwal', 'providers')
 # PROFILES_DIR deprecated and merged into THEMES_DIR

@@ -107,6 +107,8 @@ example:
 - **Safe restore**: `unset_wallpaper` restores the saved original desktop
   snapshot (plugin identity, parameters, and settings) only while Gen-Wal's
   tracked wallpaper is still active. External changes are left untouched.
+  `genwal restore` (full rollback to the state saved before the last
+  install/upgrade) is CLI-only and intentionally not exposed as an MCP tool.
 - **Transient vs. saved content**: passing `title`, `items`, or `types` (or
   `content_mode: "transient"`) builds an in-memory content document for that
   request only. It never writes or modifies `content.json`. `content_mode:

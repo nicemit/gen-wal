@@ -861,7 +861,7 @@
             <div>
                 <p class="kicker">Install</p>
                 <h2 id="install-title">One command.</h2>
-                <p>Installs the latest release for your user. It asks whether to add MCP support, which image provider to use and that provider's key. You can change all of them later.</p>
+                <p>Installs the latest release for your user. It asks whether to add MCP support, which image provider to use and that provider's key. You can change all of them later. Before changing anything it saves your wallpaper and existing files, so <code>genwal restore</code> can roll back to the previous state or version.</p>
             </div>
             <div>
                 <div class="install-command">
@@ -916,7 +916,7 @@
                             <span>terminal</span>
                             <button class="copy-btn" type="button" data-copy="cli-sample">Copy</button>
                         </div>
-                        <pre id="cli-sample"><span>genwal content add "Call home" --type reminder</span><span>genwal preview --preset editorial</span><span>genwal run</span><span>genwal mcp</span></pre>
+                        <pre id="cli-sample"><span>genwal content add "Call home" --type reminder</span><span>genwal preview --preset editorial</span><span>genwal run</span><span>genwal restore</span><span>genwal mcp</span></pre>
                     </div>
                     <p class="cli-foot"><a class="text-link" href="documentation.html?doc=CONFIGURATION">CLI reference</a>
                         &nbsp;·&nbsp; <a class="text-link" href="documentation.html?doc=MCP">MCP documentation</a></p>

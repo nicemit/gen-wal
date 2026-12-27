@@ -193,6 +193,8 @@ class TestMcpRegistration(unittest.TestCase):
                 "edit_config",
                 "create_provider",
                 "install",
+                "restore",
+                "restore_wallpaper",
             ):
                 self.assertNotIn(forbidden, by_name)
 

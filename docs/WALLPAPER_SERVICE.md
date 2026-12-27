@@ -195,6 +195,9 @@ Existing configs do not need changes.
 
 - `genwal unset` — restore the wallpaper that was active before Gen-Wal. Safe
   no-op with a message if Gen-Wal's wallpaper is no longer active.
+- `genwal restore` — CLI-only rollback to the wallpaper and Gen-Wal files saved
+  by the installer before the last install or upgrade (including the previous
+  release). Not exposed through MCP.
 - `genwal refresh <wallpaper_id> [--display SELECTOR] [--json]` — background-only
   refresh through `WallpaperService.refresh_wallpaper()`. Saves a new catalog ID
   and never applies. Structured JSON errors are returned with `--json`; errors

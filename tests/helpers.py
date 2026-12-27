@@ -41,6 +41,7 @@ def isolated_xdg():
             "XDG_STATE_HOME": str(state_home),
             "STATE_DIR": str(state_home / "genwal"),
             "STATE_PATH": str(state_home / "genwal" / "state.json"),
+            "RESTORE_DIR": str(state_home / "genwal-restore"),
             "PROVIDERS_DIR": str(data_home / "genwal" / "providers"),
         }
 

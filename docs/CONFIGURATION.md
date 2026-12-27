@@ -434,6 +434,7 @@ genwal schedule show           # Full systemd debug output
 | `genwal run [--preset <name>]` | Generate, catalog and apply a wallpaper now; prints its catalog ID |
 | `genwal preview [--provider <name>] [--preset <name>]` | Generate and catalog to `/tmp/genwal_preview_*.jpg`; never applies. `--provider` takes an AI service (`openrouter`, `pollinations`, ...), `local` or a pattern for this run only |
 | `genwal unset` | Restore the original desktop wallpaper (only while Gen-Wal's wallpaper is active) |
+| `genwal restore` | Restore the wallpaper, Gen-Wal state and previous version saved before the last install or upgrade (CLI-only) |
 | `genwal refresh <wallpaper_id>` | Background-only refresh into a new catalog ID; never applies (`--display`, `--json`) |
 | `genwal compose [--from <wallpaper_id>]` | Saved content over the current background, or over a catalog wallpaper's exact background and settings; new catalog ID, never applies (`--display`, `--json`) |
 | `genwal theme list` | List available themes |

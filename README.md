@@ -40,7 +40,8 @@ Gen-Wal keeps a list and draws it onto a wallpaper.
 - Renders all text locally with Pillow, so the wording on the wallpaper is
   exact.
 - Supports KDE Plasma and GNOME. `genwal unset` restores the original
-  wallpaper while Gen-Wal's wallpaper is still active.
+  wallpaper while Gen-Wal's wallpaper is still active; `genwal restore` rolls
+  back the last install or upgrade using the snapshot the installer saved.
 - Works from the `genwal` CLI, and optionally from AI agents through MCP.
 - Can run on a daily timer, and can recompose saved content when the desktop
   wallpaper is changed outside Gen-Wal.
@@ -125,6 +126,13 @@ unless `--mcp` or `GENWAL_MCP=1` is given. To update, run the same
 command again. To uninstall, run `genwal uninstall`. `genwal --version` prints
 the installed version.
 
+Before installing or upgrading, the installer saves the current desktop
+wallpaper and the existing Gen-Wal files under
+`$XDG_STATE_HOME/genwal-restore`. To roll back to the wallpaper, state and
+version from before the last install or upgrade, run `genwal restore`. This
+snapshot is replaced by the next install or upgrade and is CLI-only (not an
+MCP tool).
+
 ### Optional: MCP server
 
 MCP support is optional and is only installed when you answer `y` to the
@@ -153,7 +161,8 @@ genwal content add "Call home" --type reminder
 genwal preview --preset editorial           # Render without changing the desktop
 genwal run                                  # Render and apply now
 genwal history                              # History files with their catalog IDs
-genwal unset                                # Restore your original wallpaper
+genwal unset                                # Restore your original wallpaper (Gen-Wal only)
+genwal restore                              # Roll back the last install/upgrade, wallpaper and state
 ```
 
 `genwal run` and `genwal preview` print the catalog ID of the new wallpaper.
@@ -273,6 +282,7 @@ genwal history apply <N>           # Re-apply a history entry
 genwal refresh <wallpaper_id>      # Same content and layout over the current background (never applies)
 genwal compose --from <wallpaper_id>  # Updated content over that wallpaper's exact background (never applies)
 genwal unset                       # Restore the original desktop wallpaper
+genwal restore                     # Roll back the last install/upgrade, wallpaper and state
 ```
 
 History files created before the catalog existed are still listed and applied by
@@ -372,6 +382,7 @@ frontmatter values into `config.json`. Included: `stoic`, `minimal`,
 genwal run [--preset NAME]                     # Render, catalog and apply
 genwal preview [--provider NAME] [--preset NAME]  # Render and catalog; never applies
 genwal unset                                   # Restore the original desktop wallpaper
+genwal restore                                 # Roll back the last install/upgrade, wallpaper and state (CLI-only)
 genwal refresh <wallpaper_id> [--display SEL] [--json]  # Background-only refresh; never applies
 genwal compose [--from ID] [--display SEL] [--json]     # Compose saved content; --from keeps ID's exact background and settings
 genwal history [list]                          # History files with catalog IDs

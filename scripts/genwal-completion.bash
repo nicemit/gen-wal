@@ -12,7 +12,7 @@ _genwal_completions()
 
     # Level 1: top-level commands
     if [ "$cword" -eq 1 ]; then
-        COMPREPLY=( $(compgen -W "run preview composition content ai theme config schedule providers history refresh unset auto-compose mcp seed palette doctor logs status uninstall --version" -- "$cur") )
+        COMPREPLY=( $(compgen -W "run preview composition content ai theme config schedule providers history refresh unset restore auto-compose mcp seed palette doctor logs status uninstall --version" -- "$cur") )
         return 0
     fi
 

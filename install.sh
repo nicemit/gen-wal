@@ -185,6 +185,12 @@ if [ -n "$SOURCE_DIR" ]; then
     [ -f "$PROJECT_DIR/src/version.py" ] || die "$PROJECT_DIR is not a Gen-Wal checkout"
     LABEL="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$PROJECT_DIR/src/version.py")"
     log "Installing Gen-Wal $LABEL from local source $PROJECT_DIR (development)"
+    # Save the current wallpaper and Gen-Wal state before changing anything.
+    if [ -f "$PROJECT_DIR/src/services/install_state.py" ]; then
+        PYTHONPATH="$PROJECT_DIR" python3 -m src.services.install_state capture \
+            --no-install --target-version "$LABEL" >/dev/null 2>&1 \
+            || warn "Could not save the restore snapshot; 'genwal restore' will not be available."
+    fi
 else
     resolve_release
     LABEL="$(version_label "$TAG")"
@@ -199,6 +205,23 @@ else
     [ -n "$RELEASE_TREE" ] || die "Release archive $TAG is empty"
     if [ ! -f "$RELEASE_TREE/src/version.py" ] || [ ! -f "$RELEASE_TREE/src/cli.py" ]; then
         die "Gen-Wal $LABEL predates this installer and cannot be installed with it. Install a newer release (see $RELEASES_URL)."
+    fi
+
+    # Save the current wallpaper, Gen-Wal files and previous release before
+    # swapping anything, so 'genwal restore' can roll back to this point.
+    PREVIOUS_VERSION=""
+    if [ -f "$INSTALL_DIR/src/version.py" ]; then
+        PREVIOUS_VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$INSTALL_DIR/src/version.py")"
+    fi
+    if [ -f "$RELEASE_TREE/src/services/install_state.py" ]; then
+        if [ -n "$PREVIOUS_VERSION" ]; then
+            PYTHONPATH="$RELEASE_TREE" python3 -m src.services.install_state capture \
+                --install-dir "$INSTALL_DIR" --target-version "$LABEL" \
+                --previous-version "$PREVIOUS_VERSION" >/dev/null 2>&1
+        else
+            PYTHONPATH="$RELEASE_TREE" python3 -m src.services.install_state capture \
+                --install-dir "$INSTALL_DIR" --target-version "$LABEL" >/dev/null 2>&1
+        fi || warn "Could not save the restore snapshot; 'genwal restore' will not be available."
     fi
 
     # Swap in the new release, keeping the existing virtual environment.
@@ -350,6 +373,7 @@ echo "   Images      : $AI_SUMMARY"
 echo "   MCP         : $MCP_STATUS"
 echo ""
 echo "   genwal run                 # generate and apply a wallpaper now"
+echo "   genwal restore             # roll back to the previous wallpaper, state and version"
 echo "   genwal ai configure        # change the image provider or its API key"
 echo "   genwal composition show    # layout, position and typography"
 echo "   genwal --version"

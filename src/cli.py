@@ -165,6 +165,12 @@ def main():
     # genwal unset
     subparsers.add_parser("unset", help="Restore the wallpaper that was active before Gen-Wal")
 
+    # genwal restore (CLI-only: intentionally not exposed as an MCP tool)
+    subparsers.add_parser(
+        "restore",
+        help="Restore the wallpaper and all Gen-Wal state saved before the last install or upgrade",
+    )
+
     # genwal refresh
     refresh_parser = subparsers.add_parser(
         "refresh",
@@ -454,6 +460,19 @@ def main():
             print(f"✅ {result.message}")
         else:
             print(result.message)
+    elif args.command == "restore":
+        from src.services.install_state import restore_install_state
+
+        try:
+            os.chdir("/")
+        except OSError:
+            pass
+        outcome = restore_install_state()
+        if outcome.restored:
+            print(f"✅ {outcome.message}")
+        else:
+            print(f"❌ {outcome.message}", file=sys.stderr)
+            sys.exit(1)
     elif args.command == "refresh":
         from src.services.wallpaper_service import WallpaperService
 

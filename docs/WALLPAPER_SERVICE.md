@@ -246,8 +246,8 @@ ${XDG_STATE_HOME:-~/.local/state}/genwal/wallpapers/<wp_id>/metadata.json
   seed and style providers, the full resolved palette snapshot, and the
   original resolved composition/layout metadata (font sizes, typography,
   safe areas, boxes, columns, colors and contrast state).
-- Legacy `generate()`/`run` history behaviour is unchanged; legacy generation
-  does not create catalog entries.
+- CLI `genwal run` and `genwal preview` store the generated wallpaper in the
+  catalog, print its `wp_…` ID, and keep the history/preview file copies.
 - **Apply by ID** (`apply_wallpaper(wallpaper_id)`) applies the catalog image
   without regenerating it. `preview_wallpaper(wallpaper_id)` previews the same
   image without applying it or regenerating. Previews of new requests are

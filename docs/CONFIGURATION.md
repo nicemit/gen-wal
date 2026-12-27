@@ -46,10 +46,10 @@ can be run manually). There is no long-running daemon. Each run:
 | `theme` | Active theme name | any theme in `themes/` | `minimal` |
 | `seed` | Generation seed mode | `auto`, `random`, or integer | `auto` |
 | `color_mode` | Color variation intensity | `minimal`, `balanced`, `vibrant`, `wild` | `balanced` |
-| `image_provider` | Background generator | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `ai` | `mesh` |
+| `image_provider` | Background generator | `mesh`, `gradient`, `noise`, `flow`, `voronoi`, `aurora`, `waves`, `ribbons`, `reaction`, `ai` | `ai` (new installs); `mesh` fallback |
 | `palette_provider` | Color scheme source | `system_theme`, `theme_palette`, `random` | `system_theme` |
 | `quote_provider` | Legacy quote source (when content sources are not configured) | `csv`, `ai` | `csv` |
-| `content.sources` | Ordered composable content sources | list of provider names or `{provider, enabled, limit, types, options}` | none (legacy quotes) |
+| `content.sources` | Ordered composable content sources | list of provider names or `{provider, enabled, limit, types, options}` | `local_json` (new installs); none (legacy quotes) |
 | `composition.layout` | Override top-level `layout` | `minimal`, `centered` | falls back to `layout` |
 | `composition.preset` | Visual composition preset | `minimal`, `editorial`, `artistic`, `futuristic`, `photography` | derived from `layout` |
 | `composition.show_title` | Render the content document title | `true`, `false` | `true` |

@@ -237,11 +237,10 @@
                 ["MCP", "MCP"],
                 ["AI_SETUP", "AI Backgrounds"],
                 ["CREATE_PROVIDER", "Custom Providers"],
-                ["DEVELOPMENT", "Development"],
             ];
             const docNames = docs.map(([name]) => name);
             const requested = new URLSearchParams(window.location.search).get('doc');
-            const doc = docNames.includes(requested) ? requested : 'CONFIGURATION';
+            const doc = docNames.includes(requested) ? requested : 'INSTALLATION';
             const docLabel = (docs.find(([name]) => name === doc) || [doc, doc])[1];
             document.title = `Gen-Wal Docs: ${docLabel}`;
 

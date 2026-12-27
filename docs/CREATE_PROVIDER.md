@@ -16,10 +16,10 @@ The easiest way to start is using the CLI to scaffold a template:
 
 ```bash
 # Creates an image provider template named 'nebula'
-genwal provider create image nebula
+genwal providers create image nebula
 
 # Creates a quote provider template named 'myquotes'
-genwal provider create quote myquotes
+genwal providers create quote myquotes
 ```
 
 This will generate a fully runnable `.py` file in the correct directory. You can test your new provider immediately:

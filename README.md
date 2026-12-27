@@ -8,10 +8,10 @@ little reminder, where you see it every day.
 
 Website: **https://gen-wal.carboralabs.com**
 
-Gen-Wal is an experiment I'm building for myself. It does not replace a task
-manager, notes app or productivity system; it keeps information from your
-existing lists visible on your desktop. `done` only changes how an item is
-displayed. There are no accounts, analytics or tracking.
+Gen-Wal does not replace a task manager, notes app or productivity system; it
+keeps information from your existing lists visible on your desktop. `done`
+only changes how an item is displayed. There are no accounts, analytics or
+tracking.
 
 ## What it does
 

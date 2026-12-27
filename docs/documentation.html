@@ -187,7 +187,6 @@
                 class="font-serif text-xl text-white group-hover:text-accent transition-colors">Gen-Wal</span>
         </a>
         <div class="flex gap-6 text-sm">
-            <a href="gallery.html" class="text-muted hover:text-white transition-colors">Gallery</a>
             <a href="https://github.com/nicemit/gen-wal"
                 class="text-muted hover:text-white transition-colors">GitHub</a>
         </div>
@@ -240,7 +239,7 @@
                 ["CREATE_PROVIDER", "Custom Providers"],
                 ["DEVELOPMENT", "Development"],
             ];
-            const docNames = docs.map(([name]) => name).concat(["CURRENT_BEHAVIOR"]);
+            const docNames = docs.map(([name]) => name);
             const requested = new URLSearchParams(window.location.search).get('doc');
             const doc = docNames.includes(requested) ? requested : 'CONFIGURATION';
             const docLabel = (docs.find(([name]) => name === doc) || [doc, doc])[1];

@@ -105,9 +105,6 @@ def main():
         help="Temporarily override the composition preset",
     )
 
-    # genwal showcase
-    showcase_parser = subparsers.add_parser("showcase", help="Generate gallery showcasing multiple providers")
-
     # genwal theme
     theme_parser = subparsers.add_parser("theme", help="Manage themes")
     theme_sub = theme_parser.add_subparsers(dest="subcommand")
@@ -222,9 +219,6 @@ def main():
     palette_sub = palette_parser.add_subparsers(dest="subcommand")
     palette_sub.add_parser("preview", help="Preview 5 deterministic color palette variations")
 
-    # genwal profile
-    # Profile group removed layout merging into theme
-
     # genwal content
     add_content_parser(subparsers)
 
@@ -292,41 +286,6 @@ def main():
             composition["preset"] = args.preset
             overrides["composition"] = composition
         run_pipeline(preview=True, overrides=overrides or None)
-    elif args.command == "showcase":
-        # Generate showcasing using several builtin providers
-        providers = ["mesh", "flow", "voronoi", "reaction", "waves"]
-        out_dir = "/tmp/genwal-showcase"
-        os.makedirs(out_dir, exist_ok=True)
-        print(f"🖼️ Generating genwal showcase in {out_dir}...")
-        
-        config = load_config()
-        # Keep consistent seed so comparisons run smoothly
-        config['seed'] = 'auto'
-        
-        # Monkeypatch the save target logic from pipeline
-        import src.wallpaper
-        original_set = src.wallpaper.set_wallpaper
-        
-        for p in providers:
-            print(f"  → Showcasing provider: {p}")
-            config['image_provider'] = p
-            
-            def custom_set(img_path, ext):
-                import shutil
-                dest = os.path.join(out_dir, f"showcase_{p}{ext}")
-                shutil.copy(img_path, dest)
-                print(f"    Saved {dest}")
-                
-            src.wallpaper.set_wallpaper = custom_set
-            try:
-                run_pipeline(preview=True, overrides={'image_provider': p})
-            except Exception as e:
-                print(f"    ❌ Failed: {e}")
-                
-        # Restore
-        src.wallpaper.set_wallpaper = original_set
-        print(f"✅ Showcase complete in {out_dir}")
-
     elif args.command == "theme":
         if args.subcommand == "list":
             list_themes()
@@ -678,8 +637,6 @@ register_provider("{args.type}", {class_name}, origin="user")
         elif args.subcommand == "apply":
             apply_history(args.index)
             
-    # Profile execution deleted, handled by theme create
-                
     elif args.command == "palette":
         if args.subcommand == "preview":
             from src.env import collect_env_signals

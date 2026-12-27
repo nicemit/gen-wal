@@ -4,7 +4,6 @@ __pycache__/
 .cache/
 .DS_Store
 profiles/*
-!profiles/examples/
 my_quotes.csv
 my_quotes.yaml
 *.log

@@ -635,7 +635,26 @@
         .footer-note span { color: var(--ink); }
         .footer-note em { font-style: italic; color: var(--accent); }
 
-        .footer-meta { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; margin-left: auto; }
+        .footer-aside {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+            margin-left: auto;
+        }
+
+        .footer-feedback {
+            color: var(--accent);
+            font-family: var(--mono);
+            font-size: 0.76rem;
+            border-bottom: 1px solid var(--line-strong);
+            padding-bottom: 1px;
+            transition: color 0.2s, border-color 0.2s;
+        }
+
+        .footer-feedback:hover { color: var(--ink); border-color: var(--accent); }
+
+        .footer-meta { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
         .footer-meta img { width: 16px; height: 16px; opacity: 0.8; }
 
         @media (prefers-reduced-motion: reduce) {
@@ -750,7 +769,8 @@
 
             .install { padding-bottom: 72px; }
             .site-footer { flex-direction: column; align-items: flex-start; gap: 14px; }
-            .footer-meta { white-space: normal; margin-left: 0; }
+            .footer-aside { align-items: flex-start; margin-left: 0; }
+            .footer-meta { white-space: normal; }
         }
     </style>
 </head>
@@ -791,6 +811,7 @@
                 <a href="#what">What it does</a>
                 <a href="#install">Install</a>
                 <a href="#mcp">MCP</a>
+                <a href="https://github.com/nicemit/gen-wal/issues">Opinions welcome ↗</a>
                 <a href="https://github.com/nicemit/gen-wal">GitHub</a>
                 <a href="documentation.html">Documentation</a>
             </nav>
@@ -1068,7 +1089,10 @@
 
     <footer class="site-footer">
         <p class="footer-note"><span>A simple idea.</span> Keep the things that matter <em>visible</em> on your desktop instead of tucked away in another app.</p>
-        <span class="footer-meta"><img src="images/logo-mark.png" alt="" width="16" height="16">Gen-Wal · Kept visible</span>
+        <div class="footer-aside">
+            <a class="footer-feedback" href="https://github.com/nicemit/gen-wal/issues">Opinions welcome — open an issue on GitHub ↗</a>
+            <span class="footer-meta"><img src="images/logo-mark.png" alt="" width="16" height="16">Gen-Wal · Kept visible</span>
+        </div>
     </footer>
 
     <p class="sr-only" id="copy-status" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);"></p>

@@ -5,162 +5,47 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gen-Wal Docs</title>
-    <meta name="description" content="Documentation for installing, configuring and developing Gen-Wal.">
+    <meta name="description" content="Documentation for installing, configuring and using Gen-Wal.">
     <link rel="canonical" href="https://gen-wal.carboralabs.com/documentation.html">
     <link rel="icon" type="image/svg+xml" href="logo.svg?v=1">
 
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Source+Sans+3:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
         rel="stylesheet">
 
-    <!-- Tailwind -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Source Sans 3', 'sans-serif'],
-                        serif: ['Fraunces', 'Georgia', 'serif'],
-                        mono: ['IBM Plex Mono', 'monospace'],
-                    },
-                    colors: {
-                        bg: '#06080e',
-                        card: '#0b1018',
-                        accent: '#9aaccf',
-                        text: '#f4f0e8',
-                        muted: '#a4adbb',
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- Tailwind Typography Plugin Simulation (Custom Styles) -->
     <style>
+        :root {
+            --bg: #06080e;
+            --panel: #080b12;
+            --line: rgba(170, 182, 198, 0.14);
+            --line-strong: rgba(170, 182, 198, 0.26);
+            --ink: #f4f0e8;
+            --muted: #a4adbb;
+            --faint: #7c8696;
+            --accent: #9aaccf;
+            --code: #d7e0ec;
+            --serif: "Fraunces", Georgia, serif;
+            --sans: "Source Sans 3", system-ui, sans-serif;
+            --mono: "IBM Plex Mono", ui-monospace, monospace;
+        }
+
+        * { box-sizing: border-box; }
+
+        html { scroll-behavior: smooth; }
+
         body {
-            background-color: #06080e;
-            color: #f4f0e8;
-            font-family: "Source Sans 3", system-ui, sans-serif;
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: var(--sans);
+            font-size: 1rem;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
         }
 
-        .prose h1 {
-            font-family: Fraunces, Georgia, serif;
-            font-size: 2.25rem;
-            font-weight: 600;
-            margin-bottom: 1.5rem;
-            color: white;
-        }
-
-        .prose h2 {
-            font-family: Fraunces, Georgia, serif;
-            font-size: 1.5rem;
-            font-weight: 600;
-            margin-top: 3rem;
-            margin-bottom: 1rem;
-            color: #e5e5e5;
-            border-bottom: 1px solid #333;
-            padding-bottom: 0.5rem;
-        }
-
-        .prose h3 {
-            font-size: 1.25rem;
-            font-weight: 600;
-            margin-top: 2rem;
-            margin-bottom: 0.75rem;
-            color: #a3a3a3;
-        }
-
-        .prose p {
-            margin-bottom: 1rem;
-            line-height: 1.75;
-            color: #d4d4d4;
-        }
-
-        .prose code {
-            background: #262626;
-            padding: 0.2rem 0.4rem;
-            border-radius: 0.25rem;
-            font-family: monospace;
-            color: #c5d0de;
-            font-size: 0.9em;
-        }
-
-        .prose pre {
-            background: #171717;
-            padding: 1rem;
-            border-radius: 0.5rem;
-            overflow-x: auto;
-            margin-bottom: 1.5rem;
-            border: 1px solid #333;
-        }
-
-        .prose pre code {
-            background: transparent;
-            padding: 0;
-            color: #e5e5e5;
-            font-size: 0.9rem;
-        }
-
-        .prose ul {
-            list-style-type: disc;
-            padding-left: 1.5rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .prose ol {
-            list-style-type: decimal;
-            padding-left: 1.5rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .prose li {
-            margin-bottom: 0.5rem;
-        }
-
-        .prose blockquote {
-            border-left: 3px solid #5c6d82;
-            padding-left: 1rem;
-            margin-bottom: 1.5rem;
-            color: #a3a3a3;
-        }
-
-        .prose img {
-            max-width: 100%;
-            border-radius: 0.5rem;
-            border: 1px solid #333;
-        }
-
-        .prose table {
-            display: block;
-            overflow-x: auto;
-        }
-
-        .doc-tab.active {
-            color: white;
-            border-color: #8aa0b8;
-        }
-
-        .prose table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 1.5rem;
-        }
-
-        .prose th {
-            text-align: left;
-            padding: 0.75rem;
-            border-bottom: 1px solid #444;
-            color: #a3a3a3;
-        }
-
-        .prose td {
-            padding: 0.75rem;
-            border-bottom: 1px solid #262626;
-            color: #d4d4d4;
-        }
+        ::selection { background: var(--accent); color: white; }
 
         a {
             color: #b7c4d4;
@@ -168,59 +53,405 @@
             transition: color 0.2s;
         }
 
-        a:hover {
-            color: #e6e8ee;
+        a:hover { color: #e6e8ee; }
+
+        .docs-shell {
+            display: grid;
+            grid-template-columns: 272px minmax(0, 1fr);
+            min-height: 100vh;
+        }
+
+        /* Fixed left documentation sidebar */
+        .docs-sidebar {
+            position: sticky;
+            top: 0;
+            align-self: start;
+            height: 100vh;
+            overflow-y: auto;
+            padding: 32px 22px 24px;
+            border-right: 1px solid var(--line);
+            background: linear-gradient(180deg, var(--panel), var(--bg));
+            display: flex;
+            flex-direction: column;
+            gap: 26px;
+        }
+
+        .docs-sidebar-head { display: flex; flex-direction: column; gap: 14px; }
+
+        .docs-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--ink);
+            font-family: var(--serif);
+            font-size: 1.35rem;
+            letter-spacing: -0.03em;
+        }
+
+        .docs-brand img { width: 30px; height: 30px; opacity: 0.9; }
+        .docs-brand:hover img { opacity: 1; }
+
+        .docs-kicker {
+            margin: 0;
+            color: var(--accent);
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            letter-spacing: 0.17em;
+            text-transform: uppercase;
+        }
+
+        .doc-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .doc-tab {
+            display: block;
+            padding: 8px 11px;
+            border-left: 2px solid transparent;
+            border-radius: 0 5px 5px 0;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 0.79rem;
+            line-height: 1.35;
+            transition: color 0.2s, background 0.2s, border-color 0.2s;
+        }
+
+        .doc-tab:hover {
+            color: var(--ink);
+            background: rgba(154, 172, 207, 0.06);
+        }
+
+        .doc-tab.active {
+            color: white;
+            border-left-color: var(--accent);
+            background: rgba(154, 172, 207, 0.1);
+        }
+
+        .docs-sidebar-footer {
+            margin-top: auto;
+            padding-top: 18px;
+            border-top: 1px solid var(--line);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-family: var(--mono);
+            font-size: 0.74rem;
+        }
+
+        .docs-sidebar-footer a { color: var(--faint); }
+        .docs-sidebar-footer a:hover { color: var(--ink); }
+
+        /* Right-hand content */
+        .docs-main {
+            min-width: 0;
+            padding: 56px 64px 80px;
+        }
+
+        .docs-content {
+            width: 100%;
+            max-width: 820px;
+        }
+
+        .docs-footer {
+            width: 100%;
+            max-width: 820px;
+            margin-top: 72px;
+            padding-top: 20px;
+            border-top: 1px solid var(--line);
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            color: var(--faint);
+            font-family: var(--mono);
+            font-size: 0.74rem;
+        }
+
+        .docs-footer a { color: var(--faint); }
+        .docs-footer a:hover { color: var(--ink); }
+
+        /* Markdown rendering */
+        .prose h1 {
+            font-family: var(--serif);
+            font-size: clamp(2rem, 4vw, 2.65rem);
+            font-weight: 500;
+            letter-spacing: -0.03em;
+            line-height: 1.08;
+            margin: 0 0 1.35rem;
+            color: white;
+        }
+
+        .prose h2 {
+            font-family: var(--serif);
+            font-size: 1.48rem;
+            font-weight: 500;
+            letter-spacing: -0.02em;
+            margin: 2.8rem 0 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--line);
+            color: #e8e4dc;
+        }
+
+        .prose h3 {
+            font-size: 1.16rem;
+            font-weight: 600;
+            margin: 1.9rem 0 0.65rem;
+            color: #c9c5bd;
+        }
+
+        .prose p {
+            margin: 0 0 1rem;
+            line-height: 1.75;
+            color: #c8ced8;
+        }
+
+        .prose code {
+            background: #151a23;
+            border: 1px solid rgba(170, 182, 198, 0.1);
+            padding: 0.14rem 0.36rem;
+            border-radius: 4px;
+            font-family: var(--mono);
+            color: var(--code);
+            font-size: 0.86em;
+        }
+
+        .prose pre {
+            background: #0b0f17;
+            padding: 1rem 1.1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 0 0 1.5rem;
+            border: 1px solid var(--line);
+        }
+
+        .prose pre code {
+            background: transparent;
+            border: 0;
+            padding: 0;
+            color: #dbe3ef;
+            font-size: 0.83rem;
+            line-height: 1.65;
+        }
+
+        .prose ul {
+            list-style-type: disc;
+            padding-left: 1.35rem;
+            margin: 0 0 1.4rem;
+        }
+
+        .prose ol {
+            list-style-type: decimal;
+            padding-left: 1.35rem;
+            margin: 0 0 1.4rem;
+        }
+
+        .prose li { margin-bottom: 0.45rem; color: #c8ced8; }
+        .prose li > p { margin-bottom: 0.5rem; }
+
+        .prose blockquote {
+            border-left: 2px solid var(--accent);
+            padding-left: 1rem;
+            margin: 0 0 1.5rem;
+            color: var(--muted);
+        }
+
+        .prose img {
+            max-width: 100%;
+            border-radius: 8px;
+            border: 1px solid var(--line);
+        }
+
+        .prose hr {
+            border: 0;
+            border-top: 1px solid var(--line);
+            margin: 2.5rem 0;
+        }
+
+        .prose table {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+            border-collapse: collapse;
+            margin-bottom: 1.5rem;
+        }
+
+        .prose th {
+            text-align: left;
+            padding: 0.7rem 0.75rem;
+            border-bottom: 1px solid var(--line-strong);
+            color: var(--muted);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .prose td {
+            padding: 0.7rem 0.75rem;
+            border-bottom: 1px solid var(--line);
+            color: #c8ced8;
+            vertical-align: top;
+        }
+
+        .docs-loading,
+        .docs-error {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            min-height: 46vh;
+            text-align: center;
+            color: var(--faint);
+            font-family: var(--mono);
+            font-size: 0.82rem;
+        }
+
+        .spinner {
+            width: 28px;
+            height: 28px;
+            border: 2px solid var(--line-strong);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        .docs-error h2 {
+            margin: 0;
+            color: #e4a1a1;
+            font-family: var(--serif);
+            font-size: 1.4rem;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            .spinner { animation: none; }
+            * { transition: none !important; }
+        }
+
+        @media (max-width: 900px) {
+            .docs-shell { display: block; }
+
+            .docs-sidebar {
+                position: sticky;
+                top: 0;
+                z-index: 20;
+                height: auto;
+                overflow: visible;
+                padding: 12px 16px 10px;
+                border-right: 0;
+                border-bottom: 1px solid var(--line);
+                background: rgba(6, 8, 14, 0.94);
+                backdrop-filter: blur(14px);
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-areas: "head footer" "nav nav";
+                gap: 10px 12px;
+            }
+
+            .docs-sidebar-head { grid-area: head; flex-direction: row; align-items: center; }
+            .docs-kicker { display: none; }
+            .docs-brand { font-size: 1.18rem; }
+            .docs-brand img { width: 24px; height: 24px; }
+
+            .doc-nav {
+                grid-area: nav;
+                flex-direction: row;
+                gap: 6px;
+                overflow-x: auto;
+                padding-bottom: 2px;
+                scrollbar-width: none;
+            }
+
+            .doc-nav::-webkit-scrollbar { display: none; }
+
+            .doc-tab {
+                flex: 0 0 auto;
+                padding: 6px 10px;
+                border-left: 0;
+                border: 1px solid var(--line);
+                border-radius: 999px;
+                font-size: 0.72rem;
+                white-space: nowrap;
+            }
+
+            .doc-tab.active {
+                border-color: var(--accent);
+                background: rgba(154, 172, 207, 0.12);
+            }
+
+            .docs-sidebar-footer {
+                grid-area: footer;
+                margin: 0;
+                padding: 0;
+                border: 0;
+                flex-direction: row;
+                align-items: center;
+            }
+
+            .docs-main { padding: 32px 20px 56px; }
+            .docs-footer { margin-top: 48px; }
+            .prose h2 { margin-top: 2.2rem; }
+            .prose pre {
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+            }
+            .prose pre code { white-space: inherit; }
         }
     </style>
-    <!-- Marked.js for Markdown Rendering -->
     <script src="https://cdn.jsdelivr.net/npm/marked@4.3.0/marked.min.js"></script>
 </head>
 
-<body class="antialiased selection:bg-accent selection:text-white">
+<body>
+    <div class="docs-shell">
+        <aside class="docs-sidebar">
+            <div class="docs-sidebar-head">
+                <a href="index.html" class="docs-brand">
+                    <img src="images/logo.png?v=8" alt="" width="30" height="30">
+                    <span>Gen-Wal</span>
+                </a>
+                <p class="docs-kicker">Documentation</p>
+            </div>
 
-    <!-- Nav -->
-    <nav class="max-w-4xl mx-auto p-8 flex justify-between items-center">
-        <a href="index.html" class="flex items-center gap-3 group">
-            <img src="images/logo.png?v=8" alt="Logo"
-                class="w-8 h-8 opacity-80 group-hover:opacity-100 transition-opacity">
-            <span
-                class="font-serif text-xl text-white group-hover:text-accent transition-colors">Gen-Wal</span>
-        </a>
-        <div class="flex gap-6 text-sm">
-            <a href="https://github.com/nicemit/gen-wal"
-                class="text-muted hover:text-white transition-colors">GitHub</a>
-        </div>
-    </nav>
+            <nav id="doc-tabs" class="doc-nav" aria-label="Documentation"></nav>
 
-    <div id="doc-tabs" class="max-w-4xl mx-auto px-8 pb-8 flex flex-wrap gap-2 text-sm font-mono"></div>
+            <div class="docs-sidebar-footer">
+                <a href="index.html">Home</a>
+                <a href="https://github.com/nicemit/gen-wal">GitHub ↗</a>
+            </div>
+        </aside>
 
-    <!-- Content -->
-    <main id="content" class="max-w-4xl mx-auto px-8 pb-24 prose">
-        <div class="flex flex-col items-center justify-center py-24 space-y-4 animate-pulse">
-            <div class="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin"></div>
-            <p class="text-muted font-mono text-sm">Loading documentation...</p>
-        </div>
-    </main>
+        <main class="docs-main">
+            <div id="content" class="docs-content prose">
+                <div class="docs-loading">
+                    <div class="spinner"></div>
+                    <p>Loading documentation...</p>
+                </div>
+            </div>
+
+            <footer class="docs-footer">
+                <span>Gen-Wal</span>
+                <span>Documentation</span>
+            </footer>
+        </main>
+    </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const contentDiv = document.getElementById('content');
 
-            // Custom Renderer to add IDs to headings (supports {#custom-id})
             const renderer = new marked.Renderer();
             renderer.heading = function (text, level) {
-                // Ensure text is a string and safe
                 let safeText = String(text || '');
                 let id = '';
-
-                // Check for custom ID pattern {#my-id}
                 const idMatch = safeText.match(/\{#([^}]+)\}/);
 
                 if (idMatch) {
                     id = idMatch[1];
                     safeText = safeText.replace(idMatch[0], '').trim();
                 } else {
-                    // Fallback: Simple slug function
                     id = safeText.toLowerCase().replace(/[^\w]+/g, '-').replace(/(^-|-$)/g, '');
                 }
 
@@ -246,7 +477,8 @@
 
             document.getElementById('doc-tabs').innerHTML = docs.map(([name, label]) => `
                 <a href="documentation.html?doc=${name}"
-                    class="doc-tab ${name === doc ? 'active' : ''} px-3 py-1.5 rounded border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-600 transition-colors">${label}</a>
+                    class="doc-tab ${name === doc ? 'active' : ''}"
+                    ${name === doc ? 'aria-current="page"' : ''}>${label}</a>
             `).join('');
 
             const repoBlob = 'https://github.com/nicemit/gen-wal/blob/main/';
@@ -269,43 +501,33 @@
                     return response.text();
                 })
                 .then(markdown => {
-                    // Parse with custom renderer
                     contentDiv.innerHTML = marked.parse(markdown, { renderer: renderer });
                     rewriteLinks();
 
-                    // Handle hash navigation after render
                     if (window.location.hash) {
-                        // Small delay to ensure DOM update
                         setTimeout(() => {
                             try {
                                 const id = window.location.hash.substring(1);
                                 const element = document.getElementById(id);
-                                if (element) {
-                                    element.scrollIntoView({ behavior: 'smooth' });
-                                }
-                            } catch (e) {
-                                console.error("Scroll failed", e);
+                                if (element) element.scrollIntoView({ behavior: 'smooth' });
+                            } catch (error) {
+                                console.error("Scroll failed", error);
                             }
                         }, 100);
                     }
                 })
                 .catch(err => {
                     contentDiv.innerHTML = `
-                        <div class="text-center py-12 text-red-500">
-                            <h2 class="text-xl font-bold mb-2">Error Loading Docs</h2>
-                            <p class="font-mono text-sm">${err.message}</p>
-                            <p class="mt-4 text-muted text-xs">Could not load ${doc}.md.</p>
+                        <div class="docs-error">
+                            <h2>Could not load documentation</h2>
+                            <p>${err.message}</p>
+                            <p>Could not load ${doc}.md.</p>
                         </div>
                     `;
                     console.error(err);
                 });
         });
     </script>
-
-    <footer class="text-center py-12 border-t border-neutral-900 mx-auto max-w-4xl text-neutral-600">
-        <p>Gen-Wal</p>
-    </footer>
-
 </body>
 
 </html>

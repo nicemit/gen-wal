@@ -615,6 +615,7 @@
             margin: 0 auto;
             padding-bottom: 36px;
             display: flex;
+            flex-wrap: wrap;
             align-items: flex-end;
             justify-content: space-between;
             gap: 12px 48px;
@@ -634,7 +635,7 @@
         .footer-note span { color: var(--ink); }
         .footer-note em { font-style: italic; color: var(--accent); }
 
-        .footer-meta { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .footer-meta { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; margin-left: auto; }
         .footer-meta img { width: 16px; height: 16px; opacity: 0.8; }
 
         @media (prefers-reduced-motion: reduce) {
@@ -669,9 +670,9 @@
             .hero-copy .kicker { grid-row: 1; margin-bottom: -18px; }
             .hero-copy h1 { grid-row: 2; }
             .hero-visual { grid-column: 2 / 4; grid-row: 3; }
-            .hero-text { grid-column: 2; grid-row: 4; }
+            .hero-text { grid-column: 2 / 4; grid-row: 4; }
             .lede { margin-top: 0; }
-            .install-link { grid-column: 3; grid-row: 4; align-self: end; justify-self: end; margin: 0; }
+            .install-link { grid-column: 2 / 4; grid-row: 5; align-self: start; justify-self: start; margin-top: 12px; }
 
             .capabilities { grid-template-columns: minmax(0, 1fr); gap: 48px; }
             .groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
@@ -722,9 +723,34 @@
             .agents-grid { padding: 72px 0; }
             .tool-groups { grid-template-columns: minmax(0, 1fr); }
 
+            .install-command {
+                flex-wrap: wrap;
+                align-items: center;
+                row-gap: 10px;
+                padding: 12px 12px 12px 14px;
+            }
+            .install-command code {
+                flex: 1 0 100%;
+                white-space: normal;
+                overflow-wrap: normal;
+                overflow-x: visible;
+                font-size: clamp(0.6rem, 2.7vw, 0.72rem);
+                line-height: 1.5;
+            }
+            .install-command code span { white-space: nowrap; }
+            .install-command .copy-btn { flex: none; margin-left: auto; }
+
+            pre {
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                font-size: 0.74rem;
+                line-height: 1.55;
+            }
+            .cli pre span { padding-left: 1.15em; text-indent: -1.15em; }
+
             .install { padding-bottom: 72px; }
             .site-footer { flex-direction: column; align-items: flex-start; gap: 14px; }
-            .footer-meta { white-space: normal; }
+            .footer-meta { white-space: normal; margin-left: 0; }
         }
     </style>
 </head>
@@ -883,7 +909,7 @@
             </div>
             <div>
                 <div class="install-command">
-                    <code id="install-command">curl -fsSL https://gen-wal.carboralabs.com/install | bash</code>
+                    <code id="install-command"><span>curl -fsSL</span> <span>https://gen-wal.carboralabs.com/install</span> <span>| bash</span></code>
                     <button class="copy-btn" type="button" data-copy="install-command">Copy</button>
                 </div>
                 <div class="install-links">

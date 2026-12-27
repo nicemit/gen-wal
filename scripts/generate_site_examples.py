@@ -73,17 +73,6 @@ EXAMPLES = [
         ],
     },
     {
-        "name": "dunes",
-        "size": (1920, 1080),
-        "variants": {"portrait": (1200, 1500)},
-        "preset": "photography",
-        "preferences": {},
-        "title": "",
-        "items": [
-            ("quote", "The impediment to action advances action. What stands in the way becomes the way."),
-        ],
-    },
-    {
         "name": "mistfield",
         "size": (3440, 1440),
         "preset": "futuristic",
